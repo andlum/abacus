@@ -99,7 +99,7 @@ struct ExpenseRow: View {
             VStack(alignment: .trailing) {
                 Text(expense.totalCents.map(Money.format) ?? "—").monospacedDigit()
                 if let mine = expense.shares[me.me.id] {
-                    Text("your segment \(Money.format(mine))").font(.caption).foregroundStyle(.secondary)
+                    Text("your share \(Money.format(mine))").font(.caption).foregroundStyle(.secondary)
                 } else if expense.status != "posted" {
                     Text(expense.status).font(.caption).foregroundStyle(.orange)
                 }

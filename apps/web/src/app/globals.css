@@ -38,7 +38,7 @@
   --accent-foreground: var(--foreground);
   --destructive: light-dark(#B3261E, #FF8A7A);
   --border: light-dark(#E5CBA2, rgb(255 244 226 / 14%));
-  --input: light-dark(#C9A87E, rgb(255 244 226 / 26%));
+  --input: light-dark(#9C7E55, rgb(255 244 226 / 26%));
   --ring: #F07A1A;
   --title: light-dark(var(--grove), var(--pith));
   --edge: light-dark(var(--grove), rgb(255 244 226 / 22%));

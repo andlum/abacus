@@ -33,7 +33,7 @@ function Detail({ e, members, back }: { e: ExpenseWithShares; members: Member[];
       {e.status === "unassigned" && (
         <p>
           <span className="tag warn">not split</span> Not in the balance:{" "}
-          {REASON_TEXT[e.unassignedReason ?? ""] ?? "its segments could not be worked out"}.{" "}
+          {REASON_TEXT[e.unassignedReason ?? ""] ?? "its shares could not be worked out"}.{" "}
           <Link href="/#to-do">Fix it</Link>
         </p>
       )}
@@ -139,7 +139,7 @@ export function Shares({ shares, members }: { shares: Record<string, number | nu
     <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t pt-3">
       {members.map((m) => (
         <div key={m.id}>
-          <dt className="note">{m.displayName}&apos;s segment</dt>
+          <dt className="note">{m.displayName}&apos;s share</dt>
           <dd className="font-semibold tabular-nums">
             <Money cents={shares[m.id]} />
           </dd>

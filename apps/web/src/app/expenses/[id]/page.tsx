@@ -73,7 +73,7 @@ export default async function EditExpense({
             <th>Date</th>
             <th>Description</th>
             <th className="num">Amount</th>
-            <th>Segments</th>
+            <th>Shares</th>
             <th>Status</th>
           </tr>
         </thead>
