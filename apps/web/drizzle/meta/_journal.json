@@ -225,6 +225,13 @@
       "when": 1795830969274,
       "tag": "0031_business_card_log",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797195774156,
+      "tag": "0032_agent_token_every_group",
+      "breakpoints": true
     }
   ]
 }

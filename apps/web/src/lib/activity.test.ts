@@ -101,6 +101,15 @@ group("describe", () => {
     expect(describe(gone, lookups)).toMatchObject({ text: "Revoked an agent token" });
   });
 
+  it("says when an agent token reaches every group, and when one reaches this group because its person joined", () => {
+    const made = entry({ action: "mcp_token.created", entityType: "mcp_token", detail: { permission: "read", reach: "all" } });
+    expect(describe(made, lookups)).toMatchObject({ text: "Made an agent token for all their groups that can read" });
+    const writer = entry({ action: "mcp_token.reaches", entityType: "mcp_token", detail: { permission: "write" } });
+    expect(describe(writer, lookups)).toMatchObject({ who: "Alex", text: "Has an agent token that can read, and add, change and remove expenses here", cents: null });
+    const reader = entry({ action: "mcp_token.reaches", entityType: "mcp_token", detail: { permission: "read" } });
+    expect(describe(reader, lookups)).toMatchObject({ text: "Has an agent token that can read here" });
+  });
+
   it("names the agent token that proposed an expense, when it is known", () => {
     const named = entry({ action: "expense.proposed", actorTokenId: "k1" });
     expect(describe(named, lookups)).toMatchObject({ text: "Receipts agent proposed Groceries", cents: 8000 });

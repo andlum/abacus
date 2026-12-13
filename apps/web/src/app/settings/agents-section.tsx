@@ -11,9 +11,10 @@ const may = { read: "Read only", propose: "Read only", write: "Read, and add, ch
 
 const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-// The tokens an agent uses, for this group only. Kept apart from devices,
-// which act with the person's full rights.
-export async function AgentsSection({ me, home, db }: Ctx) {
+// The person's agent tokens: those that reach all their groups, listed in
+// every group, and any made before that for this group only. Kept apart
+// from devices, which act with the person's full rights.
+export async function AgentsSection({ me, db }: Ctx) {
   const tokens = await listMcpTokens(db, me);
   const endpoint = `${await siteAddress()}/api/mcp`;
 
@@ -21,9 +22,10 @@ export async function AgentsSection({ me, home, db }: Ctx) {
     <section aria-labelledby="agents" className="mb-10">
       <h2 id="agents">Agents</h2>
       <p className="note">
-        An agent token lets an assistant read the expenses and the balance of {home.name}. It reaches this group only. If
-        you tick &ldquo;Can add, change and remove expenses&rdquo;, it can also do those for you: they count at once, and
-        Activity shows them as your agent&rsquo;s. Otherwise it only reads.
+        An agent token lets an assistant read the expenses and the balance of every group you are in, and the agent says
+        which group it means on each call. If you tick &ldquo;Can add, change and remove expenses&rdquo;, it can also do
+        those for you, in any of your groups: they count at once, and each group&rsquo;s Activity shows them as your
+        agent&rsquo;s. Otherwise it only reads. Each group&rsquo;s Activity also shows that you have the token.
       </p>
       <p className="note">
         Give your MCP client the address <code>{endpoint}</code> and the header{" "}
@@ -41,6 +43,7 @@ export async function AgentsSection({ me, home, db }: Ctx) {
             <thead>
               <tr>
                 <th>Agent</th>
+                <th>Reaches</th>
                 <th>May</th>
                 <th>Made</th>
                 <th>Last used</th>
@@ -52,6 +55,7 @@ export async function AgentsSection({ me, home, db }: Ctx) {
               {tokens.map((t) => (
                 <tr key={t.id} className={t.revokedAt ? "gone" : undefined}>
                   <td className="whitespace-normal [overflow-wrap:anywhere]">{t.name}</td>
+                  <td>{t.reach === "all" ? "All your groups" : "This group only"}</td>
                   <td>{may[t.permission]}</td>
                   <td className="whitespace-nowrap">{when.format(t.createdAt)}</td>
                   <td className="whitespace-nowrap">{t.lastUsedAt ? when.format(t.lastUsedAt) : "never"}</td>
@@ -64,7 +68,7 @@ export async function AgentsSection({ me, home, db }: Ctx) {
                   </td>
                   <td>
                     {!t.revokedAt && (
-                      <ActionForm action={revokeAgentTokenAction} done="Agent token revoked" className="inline" confirm={`Revoke ${t.name}? It stops working at once.`}>
+                      <ActionForm action={revokeAgentTokenAction} done="Agent token revoked" className="inline" confirm={`Revoke ${t.name}? It stops working at once${t.reach === "all" ? ", in all your groups" : ""}.`}>
                         <input type="hidden" name="tokenId" value={t.id} />
                         <button className="danger">Revoke</button>
                       </ActionForm>

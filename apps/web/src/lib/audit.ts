@@ -74,6 +74,7 @@ export const AUDIT_ACTIONS = [
   "income.share_mode_changed",
   "income.withdrawn",
   "mcp_token.created",
+  "mcp_token.reaches",
   "mcp_token.revoked",
   "member.default_group_set",
   "member.invite_cancelled",

@@ -5,7 +5,7 @@ import { createApiToken, listApiTokens, memberForToken, revokeApiToken } from ".
 import { recentAudit } from "./audit";
 import { authenticateMcpToken, createMcpToken } from "./mcp-tokens";
 import { cancelInvite } from "./membership";
-import { createWorld, type World } from "./testing/world";
+import { createWorld, oneGroupMcpToken, type World } from "./testing/world";
 
 let w: World;
 beforeEach(async () => {
@@ -70,9 +70,9 @@ describe("API tokens", () => {
 });
 
 describe("cancelling an invitation", () => {
-  it("revokes the person's device and agent tokens, keeping the rows, with an audit entry each", async () => {
+  it("revokes the person's device and one-group agent tokens, keeping the rows, with an audit entry each", async () => {
     const device = await createApiToken(w.db, w.sam, "Sam's phone");
-    const agent = await createMcpToken(w.db, w.sam, { name: "Receipts" });
+    const agent = await oneGroupMcpToken(w.db, w.sam, { name: "Receipts" });
     const alexPhone = await createApiToken(w.db, w.alex, "Alex's phone");
     await cancelInvite(w.db, w.alex, w.sam.id);
     expect(await memberForToken(w.db, device.token)).toBeNull();
@@ -85,5 +85,13 @@ describe("cancelling an invitation", () => {
     expect((await memberForToken(w.db, alexPhone.token))?.id).toBe(w.alex.id);
     const actions = (await recentAudit(w.db, w.householdId, 20)).map((e) => e.action);
     expect(actions).toEqual(expect.arrayContaining(["member.invite_cancelled", "api_token.revoked", "mcp_token.revoked"]));
+  });
+
+  it("leaves an agent token that reaches every group unrevoked: it just stops reaching this one", async () => {
+    const agent = await createMcpToken(w.db, w.sam, { name: "Receipts" });
+    await cancelInvite(w.db, w.alex, w.sam.id);
+    expect(await authenticateMcpToken(w.db, agent.token)).toBeNull();
+    const [a] = await w.db.select().from(mcpToken).where(eq(mcpToken.id, agent.row.id));
+    expect(a!.revokedAt).toBeNull();
   });
 });

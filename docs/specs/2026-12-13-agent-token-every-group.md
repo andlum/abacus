@@ -2,7 +2,8 @@
 
 ## Status
 
-**Decided, 2026-12-13. Not built.** Every question is answered.
+**Built, 2026-12-13**: see "As built" at the end. Every question is
+answered.
 
 Decisions:
 
@@ -261,3 +262,42 @@ Written first, against PGlite (`createTestDb()`):
   working, and starts again if they rejoin. Revoke a token to end it for
   good.
 - **Old agents.** An agent set up with a one-group token sees no change.
+
+## As built
+
+Built as written above, except where this section says otherwise.
+
+- **Removing a member revokes only their one-group tokens.** Before, removal
+  revoked every agent token the removed member row had made. A token that
+  reaches every group belongs to the person, so removal now leaves it alone:
+  it stops reaching that group (the row no longer counts as joined) and keeps
+  the rest, as section 5 says. `removeMember` and `cancelInvite` share this
+  rule (`revokeTokens`, `src/lib/membership.ts`).
+- **Under the stand-in, a row an account has taken up is not the person.**
+  Finding groups by email looks only at member rows with no `auth_user_id`,
+  so a token made under the stand-in never reaches a row a real account
+  linked with the same address.
+- **Settings shows a "Reaches" column**: "All your groups" or "This group
+  only". Revoking an `all` token asks "It stops working at once, in all your
+  groups."
+- **Activity reads** "Made an agent token for all their groups that can …"
+  when one is made, and "Has an agent token that can … here" for
+  `mcp_token.reaches`. The made and revoked entries are written by the
+  person's member row in each group, with `detail.reach` `all` on the made
+  entry.
+- **The migration** (`0032_agent_token_every_group`) adds `reach` with
+  `group` on every existing row and no default after, and `auth_user_id` with
+  an index. It writes no audit entries: it records what every existing token
+  already does, and changes no balance or expense.
+- **Error wording.** A call without `group` while there are several groups:
+  "this token reaches more than one group; say which in group, as one of
+  these ids: Test household (group "…"), Alex Design LLC (group "…")". An
+  unknown group or a name: "group must be the id of one of this token's
+  groups, not a name: …", with the same list.
+- **A group founded at `/groups/new` under the local stand-in is not
+  reached.** `createHousehold` leaves the founder's row without `linked_at`
+  there, so it does not count as joined, for this token as for a one-group
+  token made in it. Settings in that group still lists and revokes the
+  person's tokens. The real sign-in links the founder, so this is only the
+  stand-in.
+

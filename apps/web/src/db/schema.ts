@@ -911,12 +911,19 @@ export const apiToken = pgTable("api_token", {
 
 export type ApiToken = typeof apiToken.$inferSelect;
 
-// Tokens an agent uses. Each reaches one member's group only, and acts with
-// the permission it was made with: `read`, or `write` (read, and add, edit
-// and void expenses as its member). `propose` is from when agents proposed
-// and a person confirmed; those tokens only read now.
+// Tokens an agent uses. Each acts with the permission it was made with:
+// `read`, or `write` (read, and add, edit and void expenses as its member).
+// `propose` is from when agents proposed and a person confirmed; those
+// tokens only read now.
 export const MCP_TOKEN_PERMISSIONS = ["read", "propose", "write"] as const;
 export type McpTokenPermission = (typeof MCP_TOKEN_PERMISSIONS)[number];
+
+// What a token reaches. `all`: every group its person is in, worked out on
+// each call, so a group they join later is reached too; every token is made
+// so now. `group`: the one group in `household_id`, for tokens made before
+// that; none are made any more.
+export const MCP_TOKEN_REACHES = ["group", "all"] as const;
+export type McpTokenReach = (typeof MCP_TOKEN_REACHES)[number];
 
 export const mcpToken = pgTable(
   "mcp_token",
@@ -925,15 +932,25 @@ export const mcpToken = pgTable(
     memberId: uuid("member_id")
       .notNull()
       .references(() => member.id),
+    // For an `all` token, the member who made it and where: who made it,
+    // not what it reaches.
     householdId: householdRef(),
     name: text("name").notNull(),
     permission: text("permission", { enum: MCP_TOKEN_PERMISSIONS }).notNull(),
+    reach: text("reach", { enum: MCP_TOKEN_REACHES }).notNull(),
+    // For an `all` token, its person: the maker's account. Null under the
+    // local sign-in stand-in, where the maker's email names the person.
+    authUserId: text("auth_user_id"),
     tokenHash: text("token_hash").notNull().unique(),
     createdAt: createdAt(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
-  (t) => [check("mcp_token_permission", sql`${t.permission} in (${inList(MCP_TOKEN_PERMISSIONS)})`)],
+  (t) => [
+    check("mcp_token_permission", sql`${t.permission} in (${inList(MCP_TOKEN_PERMISSIONS)})`),
+    check("mcp_token_reach", sql`${t.reach} in (${inList(MCP_TOKEN_REACHES)})`),
+    index("mcp_token_auth_user_id").on(t.authUserId),
+  ],
 );
 
 export type McpToken = typeof mcpToken.$inferSelect;

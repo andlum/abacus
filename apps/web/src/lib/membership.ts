@@ -5,6 +5,7 @@ import { apiToken, authSession, household, mcpToken, member, type GroupKind, typ
 import type { Db } from "../db/types.ts";
 import { writeAudit } from "./audit.ts";
 import { checkOpenInvites, inviteLimits, type InviteLimits } from "./invite-limits.ts";
+import { noteTokensReach } from "./mcp-tokens.ts";
 
 export type SignedInUser = {
   authUserId: string;
@@ -133,6 +134,7 @@ export async function acceptInvitation(db: Db, user: SignedInUser, memberId: str
       entity: { type: "member", id: row.id },
       ...(linked.sharesFrom === null ? { detail: { sharesFrom: row.sharesFrom } } : {}),
     });
+    await noteTokensReach(tx, row);
     return row;
   });
 }
@@ -196,7 +198,8 @@ export function pendingInvites(members: Member[], timezone: string): PendingInvi
 const waitingInvite = (me: Member, memberId: string) =>
   and(eq(member.id, memberId), eq(member.householdId, me.householdId), ne(member.id, me.id), isNull(member.authUserId));
 
-// Revokes (keeps, marked revoked) every device and agent token a member made.
+// Revokes (keeps, marked revoked) every device token and one-group agent
+// token a member made.
 async function revokeTokens(tx: Db, me: Member, memberId: string, now: Date): Promise<void> {
   const devices = await tx
     .update(apiToken)
@@ -215,7 +218,10 @@ async function revokeTokens(tx: Db, me: Member, memberId: string, now: Date): Pr
   const agents = await tx
     .update(mcpToken)
     .set({ revokedAt: now })
-    .where(and(eq(mcpToken.memberId, memberId), isNull(mcpToken.revokedAt)))
+    // One-group tokens only. A token that reaches every group belongs to the
+    // person, not this row: it stops reaching this group (the row no longer
+    // counts as joined) and keeps the others.
+    .where(and(eq(mcpToken.memberId, memberId), eq(mcpToken.reach, "group"), isNull(mcpToken.revokedAt)))
     .returning({ id: mcpToken.id, permission: mcpToken.permission });
   for (const t of agents) {
     await writeAudit(tx, {
@@ -291,8 +297,9 @@ export async function reinvite(db: Db, me: Member, memberId: string, email: stri
 // Takes a joined member's access away. The row stays (their costs, shares and
 // audit entries name it) but it stops resolving as a signed-in member
 // anywhere, so signing in with the same email does not bring it back. Device
-// and agent tokens are revoked, and every sign-in session of their account is
-// ended; if they are in other groups they just sign in again. Only access
+// tokens and one-group agent tokens are revoked; an agent token that reaches
+// every group stops reaching this one. Every sign-in session of their account
+// is ended; if they are in other groups they just sign in again. Only access
 // changes: they still count in rules, splits, recurring costs, balances and
 // payments as before. Their bank connections are disconnected by the caller
 // (bank.ts disconnectBanksOf). Reinvite gives access back.

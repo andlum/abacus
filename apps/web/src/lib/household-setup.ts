@@ -6,6 +6,7 @@ import type { Db } from "../db/types.ts";
 import { writeAudit } from "./audit.ts";
 import { seedCategories } from "./categories.ts";
 import { checkGroupAllowance, inviteLimits, type InviteLimits } from "./invite-limits.ts";
+import { noteTokensReach } from "./mcp-tokens.ts";
 
 // Who may create a group without being invited to one. Someone who is
 // already a member of a group may always add another; this is about
@@ -109,6 +110,7 @@ export async function createHousehold(
       entity: { type: "household", id: h!.id },
       detail: { kind, memberIds: [me!.id, ...partners.map((p) => p.id)] },
     });
+    await noteTokensReach(tx, me!);
     return me!;
   });
 }
