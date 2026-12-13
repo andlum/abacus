@@ -96,7 +96,9 @@ export async function createHousehold(
         email: myEmail,
         displayName: myName,
         authUserId: founder.authUserId,
-        linkedAt: founder.authUserId ? new Date() : null,
+        // The founder has joined. Under the local sign-in stand-in, with no
+        // account, linked_at alone marks it, as e2e/reset-db.ts does.
+        linkedAt: new Date(),
       })
       .returning();
     const partners = solo

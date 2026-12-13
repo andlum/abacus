@@ -296,6 +296,19 @@ describe("leaving and rejoining", () => {
 });
 
 describe("under the local sign-in stand-in", () => {
+  it("reaches a group the person creates at /groups/new", async () => {
+    const samsToken = (await createMcpToken(w.db, w.sam, { name: "Sam's agent" })).token;
+    const studio = await createHousehold(
+      w.db,
+      { authUserId: null, email: "sam@example.com" },
+      { householdName: "Sam's Studio", kind: "business", myName: "Sam", partnerName: "", partnerEmail: "", timezone: "Europe/London" },
+      { openSignUp: true },
+    );
+    expect((await ok("list_groups", {}, samsToken)).groups.map((g: { id: string }) => g.id)).toEqual([w.householdId, studio.householdId]);
+    const reaches = await w.db.select().from(auditLog).where(eq(auditLog.action, "mcp_token.reaches"));
+    expect(reaches.map((e) => [e.householdId, e.actorMemberId])).toEqual([[studio.householdId, studio.id]]);
+  });
+
   it("finds the person's groups by email when no account is linked, and never a row linked to an account", async () => {
     // Sam has no account: createWorld marks the row joined with linked_at alone.
     const samsToken = (await createMcpToken(w.db, w.sam, { name: "Sam's agent" })).token;
