@@ -1,0 +1,141 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inbox boards</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT@9..144,900,100&display=swap"><style>
+:root{color-scheme:light dark;--grove:#13261F;--pith:#FFF4E2;
+--background:light-dark(var(--pith),var(--grove));--foreground:light-dark(var(--grove),var(--pith));
+--card:light-dark(#FFFFFF,#1C3A2E);--primary:#F07A1A;--primary-foreground:var(--grove);
+--secondary:light-dark(#1F4A38,#2E5A47);--secondary-foreground:var(--pith);
+--muted:light-dark(#F7E6CC,#1A3328);--muted-foreground:light-dark(#4A5A40,#D9CBB3);
+--accent:light-dark(#FCEBCF,#24453A);--border:light-dark(#E5CBA2,rgb(255 244 226 / 14%));
+--input:light-dark(#9C7E55,rgb(255 244 226 / 26%));--edge:light-dark(var(--grove),rgb(255 244 226 / 22%));
+--mist:light-dark(color-mix(in oklch,#F07A1A 18%,transparent),color-mix(in oklch,#F07A1A 14%,transparent));
+--shadow-soft:4px 4px 0 light-dark(#1F4A38,rgb(0 0 0 / 35%));
+--sans:"Figtree",ui-sans-serif,system-ui,sans-serif;--serif:"Fraunces",ui-serif,Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 32px 96px;background:var(--background);color:var(--foreground);font:14px/1.5 var(--sans);min-width:1344px;-webkit-font-smoothing:antialiased}
+.doc{max-width:1280px;margin:0 auto}
+.doc>h1{font:900 34px/1.15 var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.lede{max-width:760px;color:var(--muted-foreground);margin:4px 0}
+.warnbar{display:inline-block;margin:12px 0 0;padding:6px 12px;border-radius:999px;background:var(--muted);font-weight:600;font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+.toggle{font:600 13px var(--sans);color:var(--foreground);background:var(--card);border:1px solid var(--border);border-radius:999px;height:36px;padding:0 16px;cursor:pointer;white-space:nowrap}
+.band{margin-top:56px}
+.band>h2{font:900 24px/1.2 var(--serif);letter-spacing:-.01em;margin:0 0 4px}
+.band>h2 small{font:600 13px var(--sans);color:var(--muted-foreground);margin-left:8px;letter-spacing:0}
+.cap{max-width:760px;color:var(--muted-foreground);margin:4px 0 16px}
+.sub{font:600 13px var(--sans);margin:28px 0 10px}
+.key{display:flex;gap:20px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--muted-foreground);align-items:center}
+.q{display:inline-block;background:var(--primary);color:var(--grove);font:700 10px/1 var(--sans);padding:3px 6px;border-radius:999px;vertical-align:middle;margin-left:6px;letter-spacing:.02em;white-space:nowrap}
+.ring{outline:2px dashed var(--primary);outline-offset:4px}
+.frame{position:relative;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--background);background-image:radial-gradient(120% 28rem at 50% -8rem,var(--mist),transparent 70%);background-repeat:no-repeat}
+.frame.cut::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(transparent,var(--background))}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:18px 24px 8px;color:var(--muted-foreground);font-size:14px}
+.hd .l,.hd .r{display:flex;align-items:center;gap:10px}
+.mark{width:26px;height:26px;border-radius:8px;background:#13261F;display:grid;place-items:center}
+.mark i{width:14px;height:14px;border-radius:50%;background:#F07A1A;display:block}
+.word{font:900 22px/1 var(--serif);letter-spacing:-.02em;color:var(--foreground)}
+.pill{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--foreground);font:500 13px var(--sans);white-space:nowrap}
+.pill.p{background:var(--primary);border-color:var(--primary);color:var(--grove);height:36px;padding:0 16px}
+.pill.o{height:36px;padding:0 16px}
+.nav{display:flex;align-items:center;gap:4px;padding:8px 24px;border-bottom:1px solid var(--border)}
+.nav a{padding:6px 12px;border-radius:999px;font-weight:500;color:var(--muted-foreground)}
+.nav a.on{background:var(--secondary);color:var(--secondary-foreground)}
+.nav .sp{margin-left:auto}
+.main{padding:36px 24px 40px}
+.trow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:24px}
+.h1{font:900 36px/1.15 var(--serif);letter-spacing:-.02em;margin:0}
+.h2{font:900 24px/1.2 var(--serif);letter-spacing:-.01em;margin:0}
+.card{background:var(--card);border:2px solid var(--edge);border-radius:16px;box-shadow:var(--shadow-soft);padding:24px}
+.lbl{color:var(--muted-foreground);font-size:14px}
+.hero{font:900 36px/1.2 var(--serif);letter-spacing:-.02em;margin:4px 0 0}
+.fold{border:1px solid var(--border);border-radius:16px;padding:10px 16px;font-weight:500;background:var(--card)}
+.fold::before{content:"\25B8";color:var(--muted-foreground);margin-right:8px}
+.lhead{display:flex;justify-content:space-between;align-items:baseline;margin-top:32px}
+.note{color:var(--muted-foreground);font-size:14px;margin:8px 0}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:2px solid var(--edge);border-radius:16px;box-shadow:var(--shadow-soft);margin:16px 0;font-size:14px}
+th,td{padding:0 16px;border-bottom:1px solid var(--border);text-align:left}
+th{height:44px;font-size:12px;font-weight:500;color:var(--muted-foreground)}
+td{padding-top:12px;padding-bottom:12px;vertical-align:top}
+tr:last-child>td{border-bottom:0}
+tfoot th{font-size:14px;color:var(--foreground);font-weight:600;border-bottom:0;height:48px}
+tbody.f tr:last-child>td{border-bottom:1px solid var(--border)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.u{text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--foreground) 25%,transparent);text-underline-offset:4px}
+.m{color:var(--muted-foreground)}
+.tag{display:inline-flex;border-radius:999px;background:var(--muted);color:var(--muted-foreground);font-size:12px;font-weight:500;padding:2px 10px;margin-left:6px;white-space:nowrap}
+.maths{display:block;font-size:12px;color:var(--muted-foreground);margin-top:4px}
+.maths::before{content:"\25B8 "}
+.bal{display:flex;align-items:center;gap:12px;padding-bottom:4px}
+.bal b{font-size:16px;font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.card h4{margin:0 0 10px;font:600 16px var(--sans);display:flex;gap:8px;align-items:center}
+.badge{background:var(--primary);color:var(--grove);font:700 12px/1 var(--sans);padding:4px 8px;border-radius:999px}
+.h5{font:600 14px var(--sans);margin:0 0 4px}
+.inp{display:inline-block;width:96px;height:36px;border:1px solid var(--input);border-radius:10px;background:var(--card);vertical-align:middle}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
+.ghost{border:2px dashed var(--border);border-radius:16px;padding:16px;color:var(--muted-foreground);font-size:13px}
+.shade{position:absolute;inset:0;background:rgb(0 0 0 / 30%)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:440px;background:var(--card);border-left:2px solid var(--edge);padding:20px;box-shadow:var(--shadow-soft)}
+.panel table{box-shadow:none;border-width:1px;border-color:var(--border)}
+.panel th,.panel td{padding-left:10px;padding-right:10px}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;font:600 16px var(--sans)}
+.rail{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+.rail .lhead{margin-top:0}
+.side{display:grid;gap:16px}
+.card.s{padding:16px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tile .v{font:900 22px/1.2 var(--serif);letter-spacing:-.01em;margin-top:2px}
+.tile .d{font-size:13px;color:var(--muted-foreground)}
+.slim{display:flex;align-items:center;gap:16px;padding:12px 20px}
+.slim .fold{margin-left:auto;padding:6px 14px}
+.h1,.h2,.hero,.word,.tile .v,.doc>h1,.band>h2{font-variation-settings:'SOFT' 100}
+.ck{display:inline-block;width:18px;height:18px;border:2px solid var(--input);border-radius:4px;vertical-align:-4px;margin-right:10px;background:var(--card)}
+.ck.on{background:var(--primary);border-color:var(--primary);position:relative}
+.ck.on::after{content:"✓";position:absolute;inset:-3px 0 0 2px;font-size:13px;font-weight:700;color:var(--primary-foreground)}
+.ck.no{opacity:.35}
+tr.off td{color:var(--muted-foreground)}
+tr.hl td{background:var(--mist)}
+.steps{display:flex;gap:8px;margin:4px 0 18px;font-size:14px}
+.steps span{padding:4px 12px;border-radius:999px;border:1px solid var(--border);color:var(--muted-foreground)}
+.steps span.on{background:var(--secondary);color:var(--secondary-foreground);border-color:var(--secondary)}
+.steps span.done{color:var(--foreground)}
+.seg{display:inline-flex;border:1px solid var(--input);border-radius:8px;overflow:hidden;font-size:13px}
+.seg span{padding:4px 9px;border-left:1px solid var(--input)}
+.seg span:first-child{border-left:0}
+.seg span.on{background:var(--secondary);color:var(--secondary-foreground)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.foot b{font-size:16px}
+.sum{font-size:15px;line-height:1.7;margin:0}
+.sum td{padding:6px 10px}
+.pct{display:inline-block;width:46px;border:1px solid var(--input);border-radius:6px;padding:1px 6px;text-align:right;font-size:13px}
+.ib{position:relative;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--input);background:var(--card);color:var(--foreground)}
+.ib svg{width:16px;height:16px}
+.ib .n{position:absolute;top:-6px;right:-8px;background:var(--primary);color:var(--grove);font:700 11px/1 var(--sans);padding:3px 6px;border-radius:999px;border:2px solid var(--background)}
+.ib.big{width:56px;height:56px}.ib.big svg{width:26px;height:26px}.ib.big .n{font-size:14px;padding:4px 8px;top:-8px;right:-12px}
+.states{display:flex;gap:56px;align-items:flex-start;flex-wrap:wrap}
+.state{display:grid;gap:10px;justify-items:start;max-width:300px}
+.state b{font:900 20px var(--serif)}
+.ptitle{font:900 24px/1.2 var(--serif);margin:0}
+.psec{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground);margin:22px 0 4px;display:flex;justify-content:space-between;align-items:center}
+.msg{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--border);font-size:14px}
+.msg .t{font-weight:600}.msg .d{grid-column:1;color:var(--muted-foreground);font-size:13px}
+.msg .a{grid-row:1 / span 2;grid-column:2;align-self:center}
+.x{color:var(--muted-foreground);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.close{position:absolute;top:18px;right:18px;color:var(--muted-foreground);font-size:18px}
+.phone{width:375px}
+.arch{display:grid;grid-template-columns:1fr 60px 1.1fr 60px 1fr;align-items:center;gap:0;max-width:1100px}
+.arch .col{display:grid;gap:10px}
+.box{background:var(--card);border:2px solid var(--edge);border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:var(--shadow-soft)}
+.box code{font-size:12px}
+.box.k{border-style:dashed;box-shadow:none}
+.wall{border:2px solid var(--primary);border-radius:16px;padding:14px;display:grid;gap:10px;background:var(--mist)}
+.wall .front{background:var(--card);border:2px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:13px}
+.wall .inside{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.arr{text-align:center;color:var(--muted-foreground);font-size:22px}
+</style></head><body><div class="doc"><div class="top"><div><h1>Inbox: one button, one side panel</h1><p class="lede">Boards for the spec <code>docs/specs/2026-12-13-inbox.md</code>. The button's two states, Home today and after, the panel, empty and on a phone, then the module and who may call it.</p><span class="warnbar">These are drawings, not captures from the running app.</span><div class="key"><span><span class="q">Q2</span> the spec question this depends on</span><span>Dashed boxes are things that only appear some days, or come later.</span><span>Alex, Sam, Chase and every amount are invented.</span></div></div><button class="toggle" onclick="var r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=d?'light':'dark'">Switch light / dark</button></div>
+<section class="band"><h2>The button<small>two states · drawn at 1.75×</small></h2><p class="cap">An outline inbox icon in the header, on every page. It turns New while any task is open, or an update arrived since this person last opened the panel. The number counts open tasks plus unseen updates. Opening the panel marks updates seen. Tasks keep it New until they are dealt with.</p><div class="states"><div class="state"><b>Quiet</b><span class="ib big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><span class="note">Nothing open, everything seen.<br>Screen readers: “Inbox”.</span></div><div class="state"><b>New</b><span class="ib big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="n">4</span></span><span class="note">3 tasks open and 1 update unseen.<br>Screen readers: “Inbox, 4 need you”.</span></div><div class="state"><b>After opening</b><span class="ib big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="n">3</span></span><span class="note">The update is now seen. The 3 tasks keep it New. <span class="q">Q2</span></span></div></div></section>
+<section class="band"><h2>Today: Home<small>1000px window · cut</small></h2><p class="cap">The relink notice and the To do card sit above the Ledger, on Home only. On every other page nothing says a bill is waiting.</p><div class="frame cut" style="width:1000px;height:520px"><div class="hd"><div class="l"><span class="mark"><i></i></span><span class="word">clementine</span><span class="pill">Home ▾</span></div><div class="r"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span> Alex · 2026-12-13 <span class="pill">Sign out</span><span class="pill">◐</span></div></div><div class="nav"><a class="on">Home</a><a>Recurring costs</a><a>Activity</a><a>Settings</a><span class="pill p sp">+ Add expense</span><span class="pill o">⇄ Record payment</span></div><div class="main"><div class="trow"><div class="h1">Home</div><div class="bal"><span class="lbl">Balance</span><b>Sam owes Alex $40.00</b></div></div><div class="card" style="border-color:#B3261E;padding:16px;margin-bottom:16px"><b>Chase</b> needs you to sign in again. New purchases stop arriving until you do. <span class="pill">Sign in again</span></div><div class="card"><h4 style="margin:0 0 8px">To do <span class="badge">2</span></h4><div class="line"><span>Electricity <span class="m">· due 1 Dec</span></span><span><span class="pill" style="width:90px">$</span> <span class="pill">Enter amount</span></span></div><div class="line"><span>Groceries <span class="m">· 12 Nov · couldn’t be split</span></span><span class="u">Add the income</span></div><p class="note">1 cost is on the 50/50 default.</p></div></div></div></section>
+<section class="band"><h2>After: Home<small>1000px window <span class="q">Q4 Q5</span></small></h2><p class="cap">No To do card and no relink notice. The button is New with 4. The note under the balance still says what is left out, and opens the panel.</p><div class="frame" style="width:1000px"><div class="hd"><div class="l"><span class="mark"><i></i></span><span class="word">clementine</span><span class="pill">Home ▾</span></div><div class="r"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="n">4</span></span> Alex · 2026-12-13 <span class="pill">Sign out</span><span class="pill">◐</span></div></div><div class="nav"><a class="on">Home</a><a>Recurring costs</a><a>Activity</a><a>Settings</a><span class="pill p sp">+ Add expense</span><span class="pill o">⇄ Record payment</span></div><div class="main"><div class="trow"><div class="h1">Home</div><div class="bal" style="flex-direction:column;align-items:flex-end;gap:2px"><span><span class="lbl">Balance</span> <b>Sam owes Alex $40.00</b></span><span class="note" style="margin:0">1 expense isn’t counted · <span class="u">Open inbox</span></span></div></div><div class="lhead" style="margin-top:0"><div class="h2">Ledger</div><span class="pill">This month</span></div><table><thead><tr><th>Date</th><th>What</th><th class="num">Total</th><th>Paid by</th><th class="num">Sam's share</th><th class="num">Alex's share</th></tr></thead><tbody><tr><td>9 Dec</td><td><span class="u">Groceries</span> <span class="m">(Groceries)</span></td><td class="num">$84.00</td><td>Alex</td><td class="num">$42.00</td><td class="num">$42.00</td></tr><tr><td>1 Dec</td><td><span class="u">Rent</span> <span class="m">(Housing)</span></td><td class="num">$2,400.00</td><td>Sam</td><td class="num">$1,440.00</td><td class="num">$960.00</td></tr></tbody></table></div></div></section>
+<section class="band"><h2>The panel, from Activity<small>1000px window</small></h2><p class="cap">The same button on every page opens it. Tasks first, oldest first, each with one button to its way out, and no Clear. Updates below, newest first, each with Clear. Following a link closes the panel, as <code>side-panel.tsx</code> does today. The bank row goes only to Alex, who connected it.</p><div class="frame" style="width:1000px;height:640px"><div class="hd"><div class="l"><span class="mark"><i></i></span><span class="word">clementine</span><span class="pill">Home ▾</span></div><div class="r"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="n">4</span></span> Alex · 2026-12-13 <span class="pill">Sign out</span><span class="pill">◐</span></div></div><div class="nav"><a>Home</a><a>Recurring costs</a><a class="on">Activity</a><a>Settings</a><span class="pill p sp">+ Add expense</span><span class="pill o">⇄ Record payment</span></div><div class="main"><div class="trow"><div class="h1">Activity</div></div><div class="card"><div class="line" style="border-top:0">9 Dec · Alex added Groceries — $84.00</div><div class="line">1 Dec · Rent posted from Recurring costs</div></div></div><div class="shade"></div><div class="panel" style="width:440px"><span class="close">✕</span><p class="ptitle">Inbox</p><p class="note" style="margin-top:4px">3 need you.</p><div class="psec">Needs you <span class="q">Q2</span></div><div class="msg"><span class="t">Electricity is waiting for its amount</span><span class="a"><span class="pill">Enter amount</span></span><span class="d">Due 1 Dec · last month $88.40</span></div><div class="msg"><span class="t">Groceries on 12 Nov couldn't be split</span><span class="a"><span class="pill">Add the income</span></span><span class="d">The income rule needs Sam's income from November</span></div><div class="msg"><span class="t">Chase needs you to sign in again</span><span class="a"><span class="pill">Sign in again</span></span><span class="d">New purchases stop arriving until you do · only you see this</span></div><div class="psec">Updates <span class="x" style="text-transform:none;letter-spacing:0;font-weight:500">Clear all</span></div><div class="msg"><span class="t">Water uses the 50/50 default</span><span class="a"><span class="x">Clear</span></span><span class="d">Added 10 Dec. Add a rule if it should split differently.</span></div></div></div></section>
+<section class="band"><h2>Empty, and on a phone<small>1000px and 375px</small></h2><p class="cap">Left: nothing open, button Quiet. Right: on a phone the panel takes the full width, the button sits beside the name, and two tasks are open.</p><div style="display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap"><div class="frame" style="width:640px;height:420px"><div class="hd"><div class="l"><span class="mark"><i></i></span><span class="word">clementine</span><span class="pill">Home ▾</span></div><div class="r"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span> Alex · 2026-12-13 <span class="pill">Sign out</span><span class="pill">◐</span></div></div><div class="nav"><a class="on">Home</a><a>Recurring costs</a><a>Activity</a><a>Settings</a><span class="pill p sp">+ Add expense</span><span class="pill o">⇄ Record payment</span></div><div class="main"><div class="h1">Home</div></div><div class="shade"></div><div class="panel" style="width:380px"><span class="close">✕</span><p class="ptitle">Inbox</p><p class="note" style="margin-top:4px">Nothing needs you.</p><div class="ghost" style="margin-top:20px">Nothing needs you. Bills waiting for an amount, bank logins to fix and changes from others show up here.</div></div></div><div class="frame phone" style="height:640px"><div class="hd"><div class="l"><span class="mark"><i></i></span><span class="pill">Home ▾</span></div><div class="r"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="n">2</span></span>Alex <span class="pill">⇄</span><span class="pill p" style="height:32px;padding:0 10px">+</span><span class="pill">◐</span></div></div><div class="main"><div class="h1">Home</div></div><div class="shade"></div><div class="panel" style="left:0;width:auto;border-left:0"><span class="close">✕</span><p class="ptitle">Inbox</p><p class="note" style="margin-top:4px">2 need you.</p><div class="psec">Needs you <span class="q">Q2</span></div><div class="msg"><span class="t">Electricity is waiting for its amount</span><span class="a"><span class="pill">Enter amount</span></span><span class="d">Due 1 Dec · last month $88.40</span></div><div class="msg"><span class="t">Groceries on 12 Nov couldn't be split</span><span class="a"><span class="pill">Add the income</span></span><span class="d">The income rule needs Sam's income from November</span></div><div class="psec">Updates <span class="x" style="text-transform:none;letter-spacing:0;font-weight:500">Clear all</span></div><p class="note">Nothing in the last 30 days.</p></div></div></div></section>
+<section class="band"><h2>The module<small>who may call what</small></h2><p class="cap">Features call two functions, inside the transaction that changes the thing. The Inbox's own UI, API route and MCP tool call the other three. Nothing outside the orange box imports <code>store</code> or <code>view</code>; a test enforces it.</p><div class="arch"><div class="col"><div class="box"><code>expenses.ts</code><br>waiting bill in, split failed in · <code>settle()</code>, void → resolve</div><div class="box"><code>bank.ts</code> / <code>bank-link.ts</code><br>login broke → post · relink → resolve</div><div class="box"><code>templates.ts</code> / <code>rules.ts</code><br>cost on 50/50 → post · rule saved → resolve</div><div class="box k">Stage 2: card review, invitations, agent writes, payments to you, AND-728</div></div><div class="arr">→</div><div class="wall"><div class="front"><b>lib/inbox/index.ts</b><br><code>post(tx, group, message)</code><br><code>resolve(tx, group, key)</code><br><code>read(db, me)</code> · <code>markSeen(db, me)</code> · <code>clear(db, me, key)</code></div><div class="inside"><div class="box k"><code>store.ts</code><br>tables, one open message per key, seen and cleared</div><div class="box k"><code>view.ts</code><br>who sees what, order, 30 days, count, Quiet or New</div></div></div><div class="arr">→</div><div class="col"><div class="box"><code>app/inbox/inbox-button.tsx</code><br>the button and the panel, drawn once by <code>Shell</code></div><div class="box"><code>/api/v1/inbox</code><br>for the phone</div><div class="box"><code>list_inbox</code><br>MCP, read only <span class="q">Q6</span></div></div></div></section>
+</div></body></html>
