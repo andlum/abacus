@@ -294,10 +294,8 @@ Built as written above, except where this section says otherwise.
   these ids: Test household (group "…"), Alex Design LLC (group "…")". An
   unknown group or a name: "group must be the id of one of this token's
   groups, not a name: …", with the same list.
-- **A group founded at `/groups/new` under the local stand-in is not
-  reached.** `createHousehold` leaves the founder's row without `linked_at`
-  there, so it does not count as joined, for this token as for a one-group
-  token made in it. Settings in that group still lists and revokes the
-  person's tokens. The real sign-in links the founder, so this is only the
-  stand-in.
+- **Under the local stand-in, the founder of a group made at `/groups/new`
+  is marked joined** (`linked_at`, no account), as `e2e/reset-db.ts` marks
+  everyone. Before, `createHousehold` left that row unmarked there, so no
+  agent token reached the new group. The real sign-in always marked it.
 

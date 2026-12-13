@@ -57,6 +57,15 @@ describe("createHousehold", () => {
     expect(partner).toMatchObject({ householdId: h!.id, displayName: "Kit", authUserId: null, linkedAt: null });
   });
 
+  it("marks the creator joined under the local sign-in stand-in too, with linked_at and no account", async () => {
+    // The stand-in (dev-auth.ts) has no accounts: a person is their email.
+    const me = await createHousehold(db, { authUserId: null, email: "jo@example.com" }, setup(), { openSignUp: false });
+    expect(me).toMatchObject({ authUserId: null, email: "jo@example.com" });
+    expect(me.linkedAt).toBeInstanceOf(Date);
+    const partner = await invitedMember(db, "kit@example.com");
+    expect(partner).toMatchObject({ authUserId: null, linkedAt: null });
+  });
+
   it("is where the creator's next request lands", async () => {
     const me = await createHousehold(db, jo, setup(), { openSignUp: false });
     const mine = await resolveMemberships(db, { authUserId: "user_jo", verifiedEmails: ["jo@example.com"] });
