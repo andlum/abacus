@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { auditLog, authSession, bankConnection, authUser, expense, member } from "@/db/schema";
-import { createWorld, type World } from "./testing/world";
+import { createWorld, oneGroupMcpToken, type World } from "./testing/world";
 import { createExpense, editExpense, postDue } from "./expenses";
 import { createTemplate } from "./templates";
 import { recordSettlement } from "./balance";
 import { disconnectBanksOf } from "./bank";
 import { createApiToken, memberForToken } from "./api-tokens";
-import { authenticateMcpToken, createMcpToken } from "./mcp-tokens";
+import { authenticateMcpToken } from "./mcp-tokens";
 import { acceptInvitation, invitationsFor, pendingInvites, reinvite, removeMember, resolveMemberships } from "./membership";
 import { createTestDb } from "@/db/test-db";
 import { household } from "@/db/schema";
@@ -37,7 +37,7 @@ beforeEach(async () => {
 
 const tokens = async () => ({
   device: (await createApiToken(w.db, w.sam, "phone")).token,
-  agent: (await createMcpToken(w.db, w.sam, { name: "bot" })).token,
+  agent: (await oneGroupMcpToken(w.db, w.sam, { name: "bot" })).token,
 });
 
 describe("removing a member", () => {

@@ -2,8 +2,12 @@
 // `write` token also gets add_expense, edit_expense and void_expense, which
 // take effect at once, as if its member had done it in the app. Each calls
 // the same lib functions the pages and /api/v1 call; nothing here adds up
-// money or works out a split. The group and the member come from the token
-// (McpContext), never from an argument. No result carries an income: rules
+// money or works out a split. The groups and members come from the token
+// (McpContext). A token made before tokens reached every group has one group
+// and no group argument, exactly as before. One that reaches every group
+// takes `group`, a group id from list_groups (never a name), on every tool;
+// it may be left out only while there is one group, and each result names
+// the group it came from. No result carries an income: rules
 // say their kind, and splits give shares and percentages. Like the pages and
 // /api/v1, the tools that read expenses or the balance first post the
 // recurring costs that have fallen due.
@@ -25,13 +29,21 @@ import { describeRule } from "./rule-text.ts";
 import { listRules } from "./rules.ts";
 import { previewSplit } from "./split-preview.ts";
 
-export type McpContext = {
-  db: Db;
+// One group a token reaches: the member it acts for there, the group, its
+// members, and today's date in the group's timezone.
+export type McpGroup = {
   me: Member;
-  token: McpTokenListing;
   home: typeof household.$inferSelect;
   members: Member[];
   today: string;
+};
+
+export type McpContext = {
+  db: Db;
+  token: McpTokenListing;
+  // The one group of a one-group token; for a token that reaches every
+  // group, each group its person is in now, oldest first. Never empty.
+  groups: McpGroup[];
   // When this request arrived.
   now: Date;
 };
@@ -78,52 +90,129 @@ const totalCents = z
 
 const isoDate = (what: string) => z.string().refine(isIsoDate, `${what} must be a date like 2026-01-31`);
 
+// For a token that reaches every group: how each tool finds its group.
+const IN_GROUP =
+  " group: the id of the group to work in, from list_groups; it may be left out only while the token reaches one " +
+  "group. Member ids, categories and accounts belong to that group.";
+const ASK_WHICH =
+  " Before writing, if what the person has said does not make clear which group this expense belongs to, ask them " +
+  "which group; never guess. That only one group would accept the category or payer does not settle it. " +
+  "Tell the person which group you wrote to.";
+
+const listed = (groups: McpGroup[]) => groups.map((g) => `${g.home.name} (group "${g.home.id}")`).join(", ");
+
+type GroupArg = {
+  // Added to every tool's arguments: nothing for a one-group token, which is
+  // typed as having it only so that one schema type serves both.
+  shape: { group: z.ZodOptional<z.ZodString> };
+  // The group a call means, or a UserError that lists the token's groups.
+  pick: (group: string | undefined) => McpGroup;
+  // A result, saying which group it came from (a one-group token's results
+  // are as they always were).
+  named: (g: McpGroup, out: Record<string, unknown>) => Record<string, unknown>;
+  // Added to every tool's description: nothing for a one-group token.
+  about: string;
+  // Added to the write tools' descriptions while there is a choice of group.
+  askWhich: string;
+};
+
+function groupArg(ctx: McpContext): GroupArg {
+  const { groups } = ctx;
+  if (ctx.token.reach !== "all") return { shape: {} as GroupArg["shape"], pick: () => groups[0]!, named: (_g, out) => out, about: "", askWhich: "" };
+  return {
+    shape: { group: z.string({ error: "group must be a group id from list_groups" }).optional() },
+    pick(group) {
+      if (group === undefined) {
+        if (groups.length === 1) return groups[0]!;
+        throw new UserError(`this token reaches more than one group; say which in group, as one of these ids: ${listed(groups)}`);
+      }
+      const found = groups.find((g) => g.home.id === group);
+      if (!found) throw new UserError(`group must be the id of one of this token's groups, not a name: ${listed(groups)}`);
+      return found;
+    },
+    named: (g, out) => ({ group: { id: g.home.id, name: g.home.name }, ...out }),
+    about: IN_GROUP,
+    askWhich: groups.length > 1 ? ASK_WHICH : "",
+  };
+}
+
 // Whole days from one ISO date to another.
 const daysBetween = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 
 export function registerReadTools(server: McpServer, ctx: McpContext) {
-  const { db, me, token, home, members, today } = ctx;
+  const { db, token } = ctx;
+  const at = groupArg(ctx);
+  const everyGroup = token.reach === "all";
+
+  if (everyGroup) {
+    server.registerTool(
+      "list_groups",
+      {
+        title: "Groups",
+        description:
+          "Call this first. Lists every group this token reaches right now: each group's id, name, kind (household " +
+          "or business) and memberId, the member this token acts for there. Pass a group's id as group to every other " +
+          "tool; with more than one group it is required, and a group's name is not accepted. The list changes when " +
+          "the person joins or leaves a group.",
+        inputSchema: z.strictObject({}),
+        annotations: READ_ONLY,
+      },
+      safely("list_groups", async () => ({
+        groups: ctx.groups.map((g) => ({ id: g.home.id, name: g.home.name, kind: g.home.kind, memberId: g.me.id })),
+      })),
+    );
+  }
 
   server.registerTool(
     "get_context",
     {
       title: "Group and members",
-      description:
-        "Call this first. Says which group this token reaches (a household or a business), " +
-        "today's date there, who the token acts for, the members with their ids, the categories " +
-        "an expense can have, the accounts costs are paid from (in a business group, each personal or business), " +
-        "and the split rules, each with the date it applies from. " +
-        "Every other tool works in this one group; none takes a group argument. " +
-        "If the group or person is not the one you expected, stop: the token belongs to someone else. " +
-        CENTS,
-      inputSchema: z.strictObject({}),
+      description: everyGroup
+        ? "Call this for each group you work in, before anything else there. Says the group (a household or a business), " +
+          "today's date there, who the token acts for in it, the members with their ids, the categories " +
+          "an expense can have, the accounts costs are paid from (in a business group, each personal or business), " +
+          "and the split rules, each with the date it applies from. " +
+          "If the person is not the one you expected, stop: the token belongs to someone else. " +
+          CENTS +
+          IN_GROUP
+        : "Call this first. Says which group this token reaches (a household or a business), " +
+          "today's date there, who the token acts for, the members with their ids, the categories " +
+          "an expense can have, the accounts costs are paid from (in a business group, each personal or business), " +
+          "and the split rules, each with the date it applies from. " +
+          "Every other tool works in this one group; none takes a group argument. " +
+          "If the group or person is not the one you expected, stop: the token belongs to someone else. " +
+          CENTS,
+      inputSchema: z.strictObject({ ...at.shape }),
       annotations: READ_ONLY,
     },
-    safely("get_context", async () => ({
-      group: { name: home.name, kind: home.kind, timezone: home.timezone },
-      today,
-      you: memberJson(me),
-      token: { name: token.name },
-      note: canWrite(token)
-        ? "This token can read, and add, edit and void expenses for you. What it writes counts at once."
-        : "This token can only read. Expenses are added and changed by people in the Clementine app.",
-      members: members.map(memberJson),
-      categories: (await listCategories(db, home.id)).map((c) => ({ slug: c.slug, label: c.label, taxLine: c.taxLine, halfDeductible: c.halfDeductible })),
-      accounts: (await listAccounts(db, home.id, { archived: true })).map((a) => ({
-        id: a.id,
-        name: a.name,
-        kind: a.kind,
-        archived: a.archivedAt !== null,
-      })),
-      rules: (await listRules(db, home.id)).map((r) => ({
-        scope: r.scope,
-        category: r.category,
-        templateLineageId: r.templateLineageId,
-        effectiveFrom: r.effectiveFrom,
-        rule: r.rule,
-        text: describeRule(r.rule, members),
-      })),
-    })),
+    safely("get_context", async (a: { group?: string }) => {
+      const { me, home, members, today } = at.pick(a.group);
+      return {
+        group: { ...(everyGroup ? { id: home.id } : {}), name: home.name, kind: home.kind, timezone: home.timezone },
+        today,
+        you: memberJson(me),
+        token: { name: token.name },
+        note: canWrite(token)
+          ? "This token can read, and add, edit and void expenses for you. What it writes counts at once."
+          : "This token can only read. Expenses are added and changed by people in the Clementine app.",
+        members: members.map(memberJson),
+        categories: (await listCategories(db, home.id)).map((c) => ({ slug: c.slug, label: c.label, taxLine: c.taxLine, halfDeductible: c.halfDeductible })),
+        accounts: (await listAccounts(db, home.id, { archived: true })).map((a) => ({
+          id: a.id,
+          name: a.name,
+          kind: a.kind,
+          archived: a.archivedAt !== null,
+        })),
+        rules: (await listRules(db, home.id)).map((r) => ({
+          scope: r.scope,
+          category: r.category,
+          templateLineageId: r.templateLineageId,
+          effectiveFrom: r.effectiveFrom,
+          rule: r.rule,
+          text: describeRule(r.rule, members),
+        })),
+      };
+    }),
   );
 
   server.registerTool(
@@ -140,15 +229,19 @@ export function registerReadTools(server: McpServer, ctx: McpContext) {
         " " +
         CENTS +
         " " +
-        FIRST,
+        FIRST +
+        at.about,
       inputSchema: z.strictObject({
         month: z.string().refine(isMonth, "month must be a month like 2026-10").optional(),
         from: isoDate("from").optional(),
         to: isoDate("to").optional(),
+        ...at.shape,
       }),
       annotations: READ_ONLY,
     },
-    safely("list_expenses", async ({ month, from, to }: { month?: string; from?: string; to?: string }) => {
+    safely("list_expenses", async ({ month, from, to, group }: { month?: string; from?: string; to?: string; group?: string }) => {
+      const g = at.pick(group);
+      const { home, today } = g;
       // One over the cap is enough to know the cap was passed.
       const opts = { limit: MAX_LISTED_EXPENSES + 1 };
       let rows;
@@ -175,12 +268,12 @@ export function registerReadTools(server: McpServer, ctx: McpContext) {
         const a = id ? accounts.get(id) : undefined;
         return a ? { name: a.name, kind: a.kind } : null;
       };
-      return {
+      return at.named(g, {
         from,
         to,
         count: rows.length,
         expenses: rows.map((e) => ({ ...expenseJson(e), account: account(e.accountId) })),
-      };
+      });
     }),
   );
 
@@ -203,21 +296,24 @@ export function registerReadTools(server: McpServer, ctx: McpContext) {
         " " +
         CENTS +
         " " +
-        FIRST,
-      inputSchema: z.strictObject({}),
+        FIRST +
+        at.about,
+      inputSchema: z.strictObject({ ...at.shape }),
       annotations: READ_ONLY,
     },
-    safely("get_balance", async () => {
+    safely("get_balance", async (a: { group?: string }) => {
+      const g = at.pick(a.group);
+      const { home, today } = g;
       await postDue(db, home.id, today);
       const b = await getBalance(db, home.id);
       const owedBack = await getOwedBack(db, home.id);
-      return {
+      return at.named(g, {
         net: b.net,
         owes: b.owes,
         entryCount: b.entries.length,
         entries: b.entries.slice(-MAX_BALANCE_ENTRIES).reverse(),
         ...(owedBack ? { owedBack } : {}),
-      };
+      });
     }),
   );
 
@@ -234,19 +330,22 @@ export function registerReadTools(server: McpServer, ctx: McpContext) {
         " " +
         CENTS +
         " " +
-        FIRST,
-      inputSchema: z.strictObject({}),
+        FIRST +
+        at.about,
+      inputSchema: z.strictObject({ ...at.shape }),
       annotations: READ_ONLY,
     },
-    safely("list_attention", async () => {
+    safely("list_attention", async (args: { group?: string }) => {
+      const g = at.pick(args.group);
+      const { home, today } = g;
       await postDue(db, home.id, today);
       const a = await listAttention(db, home.id, today);
-      return {
+      return at.named(g, {
         needsAmount: a.needsAmount.map(expenseJson),
         unassigned: a.unassigned.map(expenseJson),
         onDefault: a.onDefault,
         count: a.count,
-      };
+      });
     }),
   );
 
@@ -261,23 +360,30 @@ export function registerReadTools(server: McpServer, ctx: McpContext) {
         "ok: false comes with why the split cannot be worked out. shares sum exactly to totalCents. " +
         CENTS +
         " " +
-        FIRST,
+        FIRST +
+        at.about,
       inputSchema: z.strictObject({
         totalCents,
         date: isoDate("date").optional(),
         category: z.string().optional(),
         payerId: z.string().optional(),
+        ...at.shape,
       }),
       annotations: READ_ONLY,
     },
-    safely("preview_split", async (a: { totalCents: number; date?: string; category?: string; payerId?: string }) =>
-      previewSplit(db, home.id, members, {
-        totalCents: a.totalCents,
-        payerId: memberId(a as Body, "payerId", members, me.id),
-        category: a.category ?? "",
-        date: a.date ?? today,
-      }),
-    ),
+    safely("preview_split", async (a: { totalCents: number; date?: string; category?: string; payerId?: string; group?: string }) => {
+      const g = at.pick(a.group);
+      const { me, home, members, today } = g;
+      return at.named(
+        g,
+        await previewSplit(db, home.id, members, {
+          totalCents: a.totalCents,
+          payerId: memberId(a as Body, "payerId", members, me.id),
+          category: a.category ?? "",
+          date: a.date ?? today,
+        }),
+      );
+    }),
   );
 }
 
@@ -292,9 +398,11 @@ const REPORT =
   "status unassigned means the rules could not split it (unassignedReason says why); it does not count until fixed in the app. ";
 
 // The tools that write, only for a `write` token. Each acts as the token's
-// member, in that member's group, and is recorded as done through the token.
+// member in the group the call is for, and is recorded as done through the
+// token.
 export function registerWriteTools(server: McpServer, ctx: McpContext) {
-  const { db, me, token, home, members, today, now } = ctx;
+  const { db, token, now } = ctx;
+  const at = groupArg(ctx);
   // Every request authenticates its token afresh and gets a new server, so a
   // token that cannot write (or was revoked) never has these tools.
   if (!canWrite(token)) return;
@@ -315,7 +423,9 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
         "for a real second identical purchase, use a different description or wait 2 minutes. " +
         ASK +
         REPORT +
-        CENTS,
+        CENTS +
+        at.about +
+        at.askWhich,
       inputSchema: z.strictObject({
         description: z.string(),
         totalCents,
@@ -323,12 +433,15 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
         payerId: z.string(),
         date: isoDate("date").optional(),
         accountId: z.string().optional(),
+        ...at.shape,
       }),
       annotations: { ...WRITES, destructiveHint: false },
     },
     safely(
       "add_expense",
-      async (a: { description: string; totalCents: number; category: string; payerId: string; date?: string; accountId?: string }) => {
+      async (a: { description: string; totalCents: number; category: string; payerId: string; date?: string; accountId?: string; group?: string }) => {
+        const g = at.pick(a.group);
+        const { me, home, members, today } = g;
         const row = await createExpense(db, home.id, {
           kind: "manual",
           actor: me,
@@ -342,7 +455,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
           agentTokenId: via.agentTokenId,
           retrySince: new Date(now.getTime() - RETRY_WINDOW_MS),
         });
-        return { expense: expenseJson(row), ...(row.alreadyAdded ? { alreadyAdded: true } : {}) };
+        return at.named(g, { expense: expenseJson(row), ...(row.alreadyAdded ? { alreadyAdded: true } : {}) });
       },
     ),
   );
@@ -359,7 +472,9 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
         "accountId: null clears the account. " +
         ASK +
         REPORT +
-        CENTS,
+        CENTS +
+        at.about +
+        at.askWhich,
       inputSchema: z.strictObject({
         expenseId: z.string(),
         description: z.string().optional(),
@@ -368,6 +483,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
         payerId: z.string().optional(),
         date: isoDate("date").optional(),
         accountId: z.string().nullable().optional(),
+        ...at.shape,
       }),
       annotations: { ...WRITES, destructiveHint: true },
     },
@@ -381,7 +497,10 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
         payerId?: string;
         date?: string;
         accountId?: string | null;
+        group?: string;
       }) => {
+        const g = at.pick(a.group);
+        const { me, home, members, today } = g;
         const old = await getExpense(db, home.id, a.expenseId);
         if (old.status === "needs_amount") throw new UserError("that bill is waiting for its amount; it is entered in the app");
         const row = await editExpense(
@@ -401,7 +520,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
           today,
           via,
         );
-        return { replaced: old.id, expense: expenseJson(row) };
+        return at.named(g, { replaced: old.id, expense: expenseJson(row) });
       },
     ),
   );
@@ -413,13 +532,16 @@ export function registerWriteTools(server: McpServer, ctx: McpContext) {
       description:
         "Removes an expense from the balance, as the member this token acts for. Give its expenseId (from " +
         "list_expenses). It is kept as void in the history, not deleted. Only void what the person asked you to; " +
-        "if more than one expense could be meant, ask which.",
-      inputSchema: z.strictObject({ expenseId: z.string() }),
+        "if more than one expense could be meant, ask which." +
+        at.about +
+        at.askWhich,
+      inputSchema: z.strictObject({ expenseId: z.string(), ...at.shape }),
       annotations: { ...WRITES, destructiveHint: true },
     },
-    safely("void_expense", async (a: { expenseId: string }) => {
-      await voidExpense(db, me, a.expenseId, via);
-      return { voided: a.expenseId, expense: expenseJson(await getExpense(db, home.id, a.expenseId)) };
+    safely("void_expense", async (a: { expenseId: string; group?: string }) => {
+      const g = at.pick(a.group);
+      await voidExpense(db, g.me, a.expenseId, via);
+      return at.named(g, { voided: a.expenseId, expense: expenseJson(await getExpense(db, g.home.id, a.expenseId)) });
     }),
   );
 }

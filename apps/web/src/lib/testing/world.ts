@@ -1,10 +1,11 @@
 // Shared setup for tests: a household of two, and shortcuts for the
 // multi-step flows most tests need before their own behaviour starts.
-import { expense, income, member, type ChangeSet, type Expense, type Member } from "@/db/schema";
+import { expense, income, mcpToken, member, type ChangeSet, type Expense, type Member } from "@/db/schema";
 import { createTestDb, seedHousehold } from "@/db/test-db";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db/types";
 import { recordIncome } from "../incomes";
+import { createMcpToken } from "../mcp-tokens";
 import { addRule, type RuleInput } from "../rules";
 
 export type World = { db: Db; householdId: string; alex: Member; sam: Member };
@@ -82,4 +83,13 @@ export async function legacyProposal(
     .values({ householdId: w.householdId, ...input, category: "other", payerId: w.alex.id, status, source: "agent", createdBy: w.alex.id })
     .returning();
   return row!;
+}
+
+// An agent token made before tokens reached every group: it reaches its
+// member's group only, as the migration left every token made until then.
+export async function oneGroupMcpToken(db: Db, maker: Member, input: { name: string; permission?: "read" | "write" }) {
+  const made = await createMcpToken(db, maker, input);
+  const [row] = await db.update(mcpToken).set({ reach: "group", authUserId: null }).where(eq(mcpToken.id, made.row.id)).returning();
+  const { tokenHash: _hash, ...listed } = row!;
+  return { token: made.token, row: listed };
 }

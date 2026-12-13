@@ -10,10 +10,10 @@ import { entityActivity } from "./entity-activity";
 import { addAccount } from "./accounts";
 import { createApiToken } from "./api-tokens";
 import { createExpense } from "./expenses";
-import { createMcpToken, revokeMcpToken } from "./mcp-tokens";
+import { revokeMcpToken } from "./mcp-tokens";
 import { MCP_CALLS_PER_MINUTE, resetMcpRateLimit } from "./mcp";
 import { createTemplate } from "./templates";
-import { agree, createWorld, legacyProposal, type World } from "./testing/world";
+import { agree, createWorld, legacyProposal, oneGroupMcpToken, type World } from "./testing/world";
 
 let w: World;
 let token: string;
@@ -24,7 +24,7 @@ beforeEach(async () => {
   // Alex has joined with an account.
   w.alex = (await w.db.update(member).set({ authUserId: "auth-alex" }).where(eq(member.id, w.alex.id)).returning())[0]!;
   (globalThis as { __abacusDb?: unknown }).__abacusDb = w.db;
-  ({ token, row: { id: tokenId } } = await createMcpToken(w.db, w.alex, { name: "Household agent" }));
+  ({ token, row: { id: tokenId } } = await oneGroupMcpToken(w.db, w.alex, { name: "Household agent" }));
   resetMcpRateLimit();
 });
 
@@ -90,7 +90,7 @@ const WRITE_TOOLS = ["add_expense", "edit_expense", "void_expense"];
 
 // A token made with the old propose permission, before agents could only read.
 async function oldProposeToken(name: string) {
-  const made = await createMcpToken(w.db, w.alex, { name });
+  const made = await oneGroupMcpToken(w.db, w.alex, { name });
   await w.db.update(mcpToken).set({ permission: "propose" }).where(eq(mcpToken.id, made.row.id));
   return made;
 }
@@ -136,7 +136,7 @@ describe("signing in to /api/mcp", () => {
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(json.error.message).toMatch(/too many/i);
     // Another token has its own count.
-    const other = await createMcpToken(w.db, w.alex, { name: "Second" });
+    const other = await oneGroupMcpToken(w.db, w.alex, { name: "Second" });
     expect((await post(rpc("ping"), { token: other.token })).status).toBe(200);
   });
 });
@@ -164,6 +164,37 @@ describe("the protocol", () => {
     const proposer = await oldProposeToken("Bookkeeper");
     expect(await names(token)).toEqual([...READ_TOOLS].sort());
     expect(await names(proposer.token)).toEqual([...READ_TOOLS].sort());
+  });
+
+  it("keeps a one-group token's tools, arguments and instructions as they were, even once its person is in a second group", async () => {
+    const writer = await oneGroupMcpToken(w.db, w.alex, { name: "Bookkeeper", permission: "write" });
+    const [biz] = await w.db.insert(household).values({ name: "Alex Design LLC", kind: "business" }).returning();
+    await w.db
+      .insert(member)
+      .values({ householdId: biz!.id, email: w.alex.email, displayName: "Alex", authUserId: w.alex.authUserId, linkedAt: new Date() });
+    const init = await post(rpc("initialize", { protocolVersion: LEGACY, capabilities: {}, clientInfo: { name: "test", version: "1" } }), {
+      token: writer.token,
+    });
+    expect(init.json.result.instructions).toBe(
+      "Clementine keeps a group's shared expenses (a household or a small business). This token reaches one group " +
+        "and acts for one member of it. Call get_context first. All money is in integer cents; dates are YYYY-MM-DD. " +
+        "Never work out a split yourself: preview_split asks the server. " +
+        "add_expense, edit_expense and void_expense take effect at once, as the member, and are recorded as done by " +
+        "their agent. Write only what the person asked for, ask when a category or payer was not stated, and say what " +
+        "was written and how it was split.",
+    );
+    const { tools } = (await post(rpc("tools/list"), { token: writer.token })).json.result;
+    expect(tools.map((t: { name: string }) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
+    for (const t of tools) {
+      expect(Object.keys(t.inputSchema.properties ?? {}), t.name).not.toContain("group");
+      expect(t.description, t.name).not.toMatch(/list_groups|which group (the|this) expense/);
+    }
+    expect(tools.find((t: { name: string }) => t.name === "get_context").description).toContain("none takes a group argument");
+    const ctx = await read("get_context", {}, { token: writer.token });
+    expect(ctx.group).toEqual({ name: "Test household", kind: "household", timezone: "America/New_York" });
+    expect(await read("list_expenses", { month: "2026-10" }, { token: writer.token })).not.toHaveProperty("group");
+    const { result } = await callTool("get_balance", { group: biz!.id }, { token: writer.token });
+    expect(result.isError).toBe(true);
   });
 
   it("describes every tool for an agent reading it cold", async () => {
@@ -381,7 +412,7 @@ describe("what an agent is not shown", () => {
       .insert(member)
       .values({ householdId: biz!.id, email: w.alex.email, displayName: "Alex", authUserId: w.alex.authUserId, linkedAt: new Date() })
       .returning();
-    const bizToken = (await createMcpToken(w.db, inBusiness!, { name: "Business agent" })).token;
+    const bizToken = (await oneGroupMcpToken(w.db, inBusiness!, { name: "Business agent" })).token;
     const ctx = await read("get_context", {}, { token: bizToken });
     expect(ctx.group).toMatchObject({ name: "Studio", kind: "business" });
     expect((await read("list_expenses", { month: "2026-10" }, { token: bizToken })).expenses).toEqual([]);
@@ -461,7 +492,7 @@ describe("a token that can write", () => {
   let writer: string;
   let writerId: string;
   beforeEach(async () => {
-    ({ token: writer, row: { id: writerId } } = await createMcpToken(w.db, w.alex, { name: "Bookkeeper", permission: "write" }));
+    ({ token: writer, row: { id: writerId } } = await oneGroupMcpToken(w.db, w.alex, { name: "Bookkeeper", permission: "write" }));
   });
 
   const write = async (name: string, args: object, t = writer) => {
@@ -548,7 +579,7 @@ describe("a token that can write", () => {
     const call = { ...groceries, payerId: w.alex.id };
     await write("add_expense", call);
     expect((await write("add_expense", { ...call, totalCents: 10001 })).alreadyAdded).toBeUndefined();
-    const other = await createMcpToken(w.db, w.alex, { name: "Receipts agent", permission: "write" });
+    const other = await oneGroupMcpToken(w.db, w.alex, { name: "Receipts agent", permission: "write" });
     expect((await write("add_expense", call, other.token)).alreadyAdded).toBeUndefined();
     vi.useFakeTimers({ toFake: ["Date"] });
     try {

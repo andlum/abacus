@@ -6,9 +6,10 @@
 // a stateless transport, so today's clients connect too.
 //
 // The token is checked here, before the SDK sees the request, and decides
-// the group and member for everything that follows. So is the body: at most
-// MAX_MCP_BODY_BYTES, and one message, not a JSON-RPC batch, so the rate
-// limit counts every call.
+// the groups and members for everything that follows: one group for a token
+// made before tokens reached every group, else every group its person is in.
+// So is the body: at most MAX_MCP_BODY_BYTES, and one message, not a
+// JSON-RPC batch, so the rate limit counts every call.
 import { eq } from "drizzle-orm";
 import {
   createMcpHandler,
@@ -24,7 +25,7 @@ import type { Db } from "../db/types.ts";
 import { DEV_TODAY_HEADER } from "./api.ts";
 import { devAuthEnabled } from "./dev-auth.ts";
 import { authenticateMcpToken, canWrite } from "./mcp-tokens.ts";
-import { registerReadTools, registerWriteTools, type McpContext } from "./mcp-tools.ts";
+import { registerReadTools, registerWriteTools, type McpContext, type McpGroup } from "./mcp-tools.ts";
 import { fixedWindow } from "./rate-limit.ts";
 
 export const MCP_CALLS_PER_MINUTE = 60;
@@ -41,6 +42,18 @@ const ABOUT =
   "Clementine keeps a group's shared expenses (a household or a small business). This token reaches one group " +
   "and acts for one member of it. Call get_context first. All money is in integer cents; dates are YYYY-MM-DD. " +
   "Never work out a split yourself: preview_split asks the server. ";
+// For a token that reaches every group. ASK_GROUP only once there is more
+// than one: with one group, there is nothing to ask.
+const ABOUT_ALL =
+  "Clementine keeps a group's shared expenses (a household or a small business). This token reaches every group its " +
+  "person is in and acts for their member in each. Call list_groups first, and pass group on every call when there " +
+  "is more than one. All money is in integer cents; dates are YYYY-MM-DD. " +
+  "Never work out a split yourself: preview_split asks the server. ";
+const ASK_GROUP =
+  "Before add_expense, edit_expense or void_expense, if what the person has said does not make clear which group the " +
+  "expense belongs to, ask them; never guess. When reading and the group is unclear, you may read each group and say " +
+  "which results came from which. ";
+const SAY_GROUP = "Say which group you read from or wrote to. ";
 const READS = "Every tool reads; none adds, changes or voids anything. People do that in the Clementine app.";
 const WRITES =
   "add_expense, edit_expense and void_expense take effect at once, as the member, and are recorded as done by " +
@@ -92,7 +105,8 @@ const isBatch = (text: string) => {
 function serverFor({ authInfo }: { authInfo?: AuthInfo }): McpServer {
   const ctx = authInfo?.extra?.abacus as McpContext | undefined;
   if (!ctx) throw new Error("an MCP server was asked for without a signed-in token");
-  const instructions = ABOUT + (canWrite(ctx.token) ? WRITES : READS);
+  const about = ctx.token.reach === "all" ? ABOUT_ALL + (ctx.groups.length > 1 ? ASK_GROUP : "") + SAY_GROUP : ABOUT;
+  const instructions = about + (canWrite(ctx.token) ? WRITES : READS);
   const server = new McpServer({ name: "abacus", version: "1.0.0" }, { capabilities: { tools: {} }, instructions });
   registerReadTools(server, ctx);
   registerWriteTools(server, ctx);
@@ -125,12 +139,15 @@ export async function handleMcp(req: Request, db: Db = getDb()): Promise<Respons
   headers.delete("content-length");
   req = new Request(req.url, { method: req.method, headers, body: text });
 
-  const [home] = await db.select().from(household).where(eq(household.id, found.member.householdId));
-  const members = await db.select().from(member).where(eq(member.householdId, found.member.householdId)).orderBy(member.id);
   const pretend = devAuthEnabled() ? req.headers.get(DEV_TODAY_HEADER) : null;
   const now = new Date();
-  const today = pretend && isIsoDate(pretend) ? pretend : todayIn(home!.timezone, now);
-  const ctx: McpContext = { db, me: found.member, token: found.token, home: home!, members, today, now };
+  const groups: McpGroup[] = [];
+  for (const me of found.members) {
+    const [home] = await db.select().from(household).where(eq(household.id, me.householdId));
+    const members = await db.select().from(member).where(eq(member.householdId, me.householdId)).orderBy(member.id);
+    groups.push({ me, home: home!, members, today: pretend && isIsoDate(pretend) ? pretend : todayIn(home!.timezone, now) });
+  }
+  const ctx: McpContext = { db, token: found.token, groups, now };
   const authInfo: AuthInfo = { token: bearer, clientId: found.token.id, scopes: [found.token.permission], extra: { abacus: ctx } };
 
   if (await isLegacyRequest(req)) {

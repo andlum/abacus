@@ -29,6 +29,7 @@ export function NewAgentTokenForm() {
           });
         }}
       >
+        <p className="note m-0 basis-full">This token reaches every group you are in, including groups you join later.</p>
         <label>
           Agent name
           <input name="name" placeholder="Receipts agent" size={20} maxLength={80} required />

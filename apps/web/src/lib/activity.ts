@@ -30,6 +30,10 @@ type Lookups = {
   rules?: Map<string, string>;
 };
 
+// What an agent token may do, from its permission.
+const tokenMay = (permission: unknown) =>
+  permission === "write" ? "read, and add, change and remove expenses" : permission === "propose" ? "read and propose expenses" : "read";
+
 // One audit entry as a line a person can read. Incomes never show an amount:
 // a partner's salary is not shared in the feed.
 export function describe(e: AuditEntry, l: Lookups): ActivityItem {
@@ -165,12 +169,10 @@ export function describe(e: AuditEntry, l: Lookups): ActivityItem {
     case "api_token.revoked":
       return { ...base, text: `Disconnected a device: ${String(e.detail.name ?? "")}` };
     case "mcp_token.created":
-      return {
-        ...base,
-        text: `Made an agent token that can ${
-          e.detail.permission === "write" ? "read, and add, change and remove expenses" : e.detail.permission === "propose" ? "read and propose expenses" : "read"
-        }`,
-      };
+      return { ...base, text: `Made an agent token ${e.detail.reach === "all" ? "for all their groups " : ""}that can ${tokenMay(e.detail.permission)}` };
+    case "mcp_token.reaches":
+      // Written when its person joins this group. Never names their other groups.
+      return { ...base, text: `Has an agent token that can ${tokenMay(e.detail.permission)} here` };
     case "mcp_token.revoked":
       return { ...base, text: "Revoked an agent token" };
     case "member.linked":

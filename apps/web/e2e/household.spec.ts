@@ -431,3 +431,37 @@ test("a business can be just one person, with nothing to split or agree", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Paid personally");
   await expect(page.getByRole("region", { name: "Owed back" })).toContainText("Nothing paid from a personal account yet.");
 });
+
+// Alex is in two groups by now (above), so the sign-in page lists Alex twice.
+test("an agent token reaches all your groups, is listed in each, and is revoked from either", async ({ page }) => {
+  await page.goto("/dev-sign-in");
+  await page.getByLabel(/Pretend today is/).fill("2027-04-15");
+  await page.getByRole("button", { name: "Sign in as Alex" }).first().click();
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  const switcher = page.getByRole("button", { name: /Switch group/ });
+  const goTo = async (group: string) => {
+    await switcher.click();
+    await page.getByRole("list", { name: "Your groups" }).getByRole("button", { name: new RegExp(group) }).first().click();
+    await expect(switcher).toHaveText(group);
+  };
+
+  await goTo("Maple Street");
+  await page.goto("/settings/agents");
+  await expect(page.getByText("This token reaches every group you are in, including groups you join later.")).toBeVisible();
+  await page.getByLabel("Agent name").fill("Bookkeeping agent");
+  await page.getByRole("button", { name: "Make a token" }).click();
+  await expect(page.getByTestId("new-agent-token")).toHaveText(/^abm_/);
+  await expect(page.getByRole("row").filter({ hasText: "Bookkeeping agent" })).toContainText("All your groups");
+
+  await goTo("Corner Bakery");
+  await page.goto("/settings/agents");
+  const row = page.getByRole("row").filter({ hasText: "Bookkeeping agent" });
+  await expect(row).toContainText("All your groups");
+  page.once("dialog", (d) => d.accept());
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await expect(row).toContainText("revoked");
+
+  await goTo("Maple Street");
+  await page.goto("/settings/agents");
+  await expect(page.getByRole("row").filter({ hasText: "Bookkeeping agent" })).toContainText("revoked");
+});
