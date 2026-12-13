@@ -11,7 +11,10 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { formatCents } from "@abacus/core/money";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getDb } from "@/db/client";
+import { read as readInbox } from "@/lib/inbox";
 import { GroupSwitcher } from "./group-switcher";
+import { InboxButton } from "./inbox/inbox-button";
 import { ClementineLogo } from "./logo";
 import { MainNav } from "./main-nav";
 import { ThemeSwitch } from "./theme-switch";
@@ -31,6 +34,7 @@ export async function Shell(props: {
   children: ReactNode;
 }) {
   const { groups, invitations } = await requireGroups();
+  const inbox = await readInbox(getDb(), props.me);
   const canPay = (props.members ?? []).filter((m) => countsOn(m, props.today)).length > 1;
   return (
     <>
@@ -42,6 +46,7 @@ export async function Shell(props: {
           <GroupSwitcher groups={groups} currentId={props.home.id} />
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground sm:gap-3">
+          <InboxButton view={inbox} />
           <span className="whitespace-nowrap">
             {props.me.displayName}
             <span className="hidden sm:inline"> · {props.today}</span>

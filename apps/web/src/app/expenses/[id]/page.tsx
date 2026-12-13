@@ -8,7 +8,7 @@ import { expenseHistory } from "@/lib/expense-history";
 import { centsToDecimal, formatCents } from "@abacus/core/money";
 import { requireHousehold } from "@/lib/session";
 import { ActionForm } from "../../action-form";
-import { notThisPurchaseAction, saveExpense, voidExpenseAction } from "../../actions";
+import { enterAmountAction, notThisPurchaseAction, saveExpense, voidExpenseAction } from "../../actions";
 import { returnTo } from "@/lib/return-to";
 import { DetailFields } from "../../detail-fields";
 import { OptionalRule } from "../../rule-fields";
@@ -140,9 +140,17 @@ export default async function EditExpense({
     return (
       <Shell {...ctx} title={e.description}>
         {e.status === "needs_amount" ? (
-          <p>
-            This bill is waiting for its amount. <Link href="/#to-do">Enter it in the to-do list on Home.</Link>
-          </p>
+          <>
+            <p>This bill is waiting for its amount. It is not in the balance until you enter it.</p>
+            <ActionForm action={enterAmountAction} done="Amount saved" className="row">
+              <input type="hidden" name="expenseId" value={e.id} />
+              <label>
+                Amount of this bill
+                <input name="amount" inputMode="decimal" size={8} required />
+              </label>
+              <button>Enter amount</button>
+            </ActionForm>
+          </>
         ) : e.status === "proposed" || e.status === "rejected" ? (
           <p>An agent proposed this expense, back when agents could propose them. It was never confirmed and never counted.</p>
         ) : (

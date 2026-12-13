@@ -11,7 +11,7 @@ import { bankRuntime, finishRelink, requireBank, startLink, webhookUrl } from "@
 import { addAccount, renameAccount, setAccountArchived, setAccountKind } from "@/lib/accounts";
 import { addCategory, addStarterCategories, removeCategory, renameCategory, setCategoryTax } from "@/lib/categories";
 import { UserError } from "@abacus/core/errors";
-import { type ExpenseDetail, createExpense, editExpense, enterAmount, fixUnassigned, getExpense, postEarlier, voidExpense } from "@/lib/expenses";
+import { type ExpenseDetail, createExpense, editExpense, enterAmount, getExpense, postEarlier, voidExpense } from "@/lib/expenses";
 import { recordIncome, removeIncome, setShareMode } from "@/lib/incomes";
 import { parseCents } from "@abacus/core/money";
 import { claimInviteEmail, inviteLimits } from "@/lib/invite-limits";
@@ -185,12 +185,6 @@ export async function enterAmountAction(_: ActionState, form: FormData): Promise
   });
 }
 
-export async function fixUnassignedAction(_: ActionState, form: FormData): Promise<ActionState> {
-  return attempt(async ({ me, db, members, today }) => {
-    await fixUnassigned(db, me, field(form, "expenseId"), today, readRule(form, "rule_", members) ?? undefined);
-  });
-}
-
 // ---- Recurring costs -------------------------------------------------------
 
 export async function changeRecurring(_: ActionState, form: FormData): Promise<ActionState> {
@@ -222,12 +216,12 @@ export async function endRecurring(_: ActionState, form: FormData): Promise<Acti
 }
 
 // One month from before the cost started. A cost whose amount varies lands
-// in the to-do list on Home, where the amount is entered.
+// on its own page, where the amount is entered.
 export async function enterEarlierRecurring(_: ActionState, form: FormData): Promise<ActionState> {
   return attempt(async ({ me, db, today }) => {
     const row = await postEarlier(db, me, field(form, "lineageId"), field(form, "month"), today);
     // The list from that date back, so the month just entered is at the top.
-    return row.status === "needs_amount" ? "/#to-do" : `/?to=${row.date}`;
+    return row.status === "needs_amount" ? `/expenses/${row.id}` : `/?to=${row.date}`;
   });
 }
 

@@ -6,8 +6,6 @@ import { postDue } from "@/lib/expenses";
 import { getOwedBack } from "@/lib/owed-back";
 import { requireHousehold } from "@/lib/session";
 import { HomeBalance } from "./home-balance";
-import { BankRelink } from "./home-bank";
-import { ToDo } from "./home-todo";
 import { LedgerView, type LedgerParams } from "./ledger-view";
 import { SidePanel } from "./side-panel";
 import { LinkButton, Shell } from "./ui";
@@ -108,12 +106,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Led
       aside={<HomeBalance ctx={ctx} balance={balance} owedBack={owedBack} notCounted={attention.count} />}
       actions={actions}
     >
-      {/* To do shows only when it holds something; a bank to sign in to again shows above it. */}
-      <div className="grid items-start gap-4 empty:hidden">
-        <BankRelink ctx={ctx} />
-        {attention.count > 0 && <ToDo ctx={ctx} attention={attention} />}
-      </div>
-
       <LedgerView ctx={ctx} raw={raw} />
     </Shell>
   );

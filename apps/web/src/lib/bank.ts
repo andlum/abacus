@@ -17,6 +17,7 @@ import { writeAudit } from "./audit.ts";
 import { BILL_DAYS, dropWithdrawn, tieTransaction, tryTie, untie } from "./bank-match.ts";
 import { recordPayment } from "./card-payments.ts";
 import { createExpense, enterAmount } from "./expenses.ts";
+import { post, resolve } from "./inbox/index.ts";
 import { isUuid } from "./ids.ts";
 import { isPlaidError, needsRelinkError, PlaidError, type PlaidAccount, type PlaidApi, type PlaidSyncPage, type PlaidTransaction } from "./plaid.ts";
 import { openSecret, sealSecret } from "./secret-box.ts";
@@ -232,6 +233,9 @@ async function readAll(plaid: PlaidApi, accessToken: string, cursor: string | nu
   }
 }
 
+// The Inbox key of a connection's "sign in again" task.
+export const relinkKey = (connectionId: string) => `bank:${connectionId}:relink`;
+
 // Marks a live connection as wanting its owner to sign in again, and says so
 // in the audit log once, however many times it is reported.
 export async function markNeedsRelink(db: Db, householdId: string, connectionId: string): Promise<void> {
@@ -240,7 +244,7 @@ export async function markNeedsRelink(db: Db, householdId: string, connectionId:
       .update(bankConnection)
       .set({ status: "needs_relink" })
       .where(and(eq(bankConnection.id, connectionId), eq(bankConnection.status, "ok"), isNull(bankConnection.removedAt)))
-      .returning({ id: bankConnection.id });
+      .returning({ id: bankConnection.id, ownerId: bankConnection.ownerId, institutionName: bankConnection.institutionName });
     if (changed.length > 0) {
       await writeAudit(tx, {
         householdId,
@@ -248,6 +252,15 @@ export async function markNeedsRelink(db: Db, householdId: string, connectionId:
         action: "bank_connection.needs_relink",
         entity: { type: "bank_connection", id: connectionId },
         detail: {},
+      });
+      // To the member who connected it: only they can sign in again.
+      await post(tx, householdId, {
+        key: relinkKey(connectionId),
+        kind: "bank_relink",
+        to: { memberId: changed[0]!.ownerId },
+        title: `${changed[0]!.institutionName} needs you to sign in again`,
+        detail: "New purchases stop arriving until you do.",
+        link: { label: "Sign in again", href: "/settings/accounts" },
       });
     }
   });
@@ -408,6 +421,7 @@ export async function syncConnection(db: Db, bank: BankDeps, connectionId: strin
       .set({ cursor: read.next, lastSyncedAt: now, status: "ok" })
       .where(eq(bankConnection.id, connectionId));
     if (connection.status === "needs_relink") {
+      await resolve(tx, connection.householdId, relinkKey(connectionId));
       await writeAudit(tx, {
         householdId: connection.householdId,
         actor: { kind: "system" },
@@ -727,6 +741,7 @@ export async function disconnectBanksOf(db: Db, bank: BankDeps | null, me: Membe
         .where(and(eq(bankConnection.id, id), isNull(bankConnection.removedAt)))
         .returning({ id: bankConnection.id });
       if (done.length === 0) return;
+      await resolve(tx, me.householdId, relinkKey(id));
       await tx
         .update(bankTransaction)
         .set({ state: "dismissed", sortedBy: me.id, sortedAt: now })
@@ -781,6 +796,7 @@ export async function removeBankConnection(db: Db, bank: BankDeps, actor: Member
       .where(and(eq(bankConnection.id, connectionId), isNull(bankConnection.removedAt)))
       .returning({ id: bankConnection.id });
     if (done.length === 0) throw new UserError("that bank is already disconnected");
+    await resolve(tx, actor.householdId, relinkKey(connectionId));
     await tx
       .update(bankTransaction)
       .set({ state: "dismissed", sortedBy: actor.id, sortedAt: now })

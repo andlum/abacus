@@ -142,6 +142,13 @@ export const openapi = {
         responses: { "200": ok("What needs attention", ref("Attention")), "401": failures["401"] },
       },
     },
+    "/inbox": {
+      get: {
+        operationId: "getInbox",
+        summary: "What needs the token's member to act: bills waiting for an amount, splits that failed, a bank to sign in to again",
+        responses: { "200": ok("The inbox", ref("Inbox")), "401": failures["401"] },
+      },
+    },
     "/months/{month}/expenses": {
       get: {
         operationId: "listMonthExpenses",
@@ -584,6 +591,22 @@ export const openapi = {
         unassigned: { type: "array", items: ref("Expense") },
         onDefault: { type: "array", items: object({ lineageId: uuid, name: { type: "string" }, category: ref("Category") }) },
         count: { type: "integer" },
+      }),
+      Inbox: object({
+        tasks: {
+          type: "array",
+          description: "Oldest first. Each has one way out, a link.",
+          items: object({
+            key: { type: "string", description: "Names the thing the task is about." },
+            kind: { type: "string", enum: ["bill_needs_amount", "split_failed", "bank_relink"] },
+            title: { type: "string" },
+            detail: nullable({ type: "string" }),
+            link: object({ label: { type: "string" }, href: { type: "string", description: "A path in the web app." } }),
+            postedAt: instant,
+          }),
+        },
+        count: { type: "integer" },
+        state: { type: "string", enum: ["quiet", "new"], description: "`new` when count is more than zero." },
       }),
       Settlement: object({
         id: uuid,

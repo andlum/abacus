@@ -2,12 +2,18 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 type SidePanelProps = {
   // The button that opens the panel.
   trigger: ReactNode;
+  // What draws the trigger, in place of the default outline button.
+  triggerRender?: ReactElement;
+  // Given, the caller owns whether the panel is open (the Inbox opens from
+  // `?inbox=open`).
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description?: ReactNode;
   children: ReactNode;
@@ -16,15 +22,20 @@ type SidePanelProps = {
 // A panel that slides in from the right, over the page, for things that are
 // not part of the day-to-day flow. Full width on a phone. Following a link
 // inside it closes it, so the page it leads to is not left covered.
-export function SidePanel({ trigger, title, description, children }: SidePanelProps) {
-  const [open, setOpen] = useState(false);
+export function SidePanel({ trigger, triggerRender, open: controlled, onOpenChange, title, description, children }: SidePanelProps) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = (next: boolean) => {
+    setOwn(next);
+    onOpenChange?.(next);
+  };
   const closeOnLink = (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest("a[href]")) setOpen(false);
   };
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger render={<Button variant="outline" size="sm" />}>{trigger}</Dialog.Trigger>
+      <Dialog.Trigger render={triggerRender ?? <Button variant="outline" size="sm" />}>{trigger}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <Dialog.Popup

@@ -105,6 +105,7 @@ argument, and there is no `list_groups`. Removing that member revokes it.
 | `list_expenses` | Expenses in a month or a date range, with their shares and the account each was paid from (`account`: name and kind, or null). |
 | `get_balance` | Who owes whom. In a business group, a cost paid from a personal account is left out of that and appears in `owedBack` instead: what the business owes each member for costs they paid on a personal account, less what it has repaid them, and how many expenses (and what total) have no account and so are not counted. |
 | `list_attention` | Expenses that are unassigned or need an amount. |
+| `list_inbox` | What needs the token's member to act, oldest first: bills waiting for an amount, expenses whose split failed, a bank login to sign in to again. Each has a title, a detail and one link to the way out. Agents cannot post or clear tasks. |
 | `preview_split` | The shares for an amount, date and category. The server computes them; the agent never does. Saves nothing. |
 
 These are marked `readOnlyHint`. Reading expenses, the balance or the

@@ -20,12 +20,14 @@ import type { Db } from "../db/types.ts";
 import { writeAudit, type Actor, type AuditAction } from "./audit.ts";
 import { toAccountId } from "./accounts.ts";
 import { toCategory } from "./categories.ts";
-import { addMonths, isIsoDate, isMonth, monthOf } from "@abacus/core/dates";
+import { addMonths, isIsoDate, isMonth, monthOf, shortDate } from "@abacus/core/dates";
 import { UserError } from "@abacus/core/errors";
 import { followEdit, releaseTie, tieWaitingPurchase } from "./bank-match.ts";
 import { dropPayment, followPayment } from "./card-payments.ts";
+import { post, resolve, type InboxTask } from "./inbox/index.ts";
 import { isUuid } from "./ids.ts";
 import { householdMembers, memberIdsOn, requireHouseholdMember } from "./members.ts";
+import { REASON_TEXT } from "./rule-text.ts";
 import { isValidRule, type Rule } from "@abacus/core/split";
 import { loadContext, resolveSplit, templateSeed, type Resolved, type SplitRequest } from "./split/resolve.ts";
 import { dueBeforeStart, dueInMonth, type Due } from "./templates.ts";
@@ -183,6 +185,62 @@ export function validCents(n: number): boolean {
   return Number.isSafeInteger(n) && n > 0;
 }
 
+// ---- The Inbox -------------------------------------------------------------
+// An expense that waits on someone has a task in the Inbox, posted and
+// resolved in the transaction that changes the expense. The key names the
+// thing, not the row: a recurring cost's period, or the expense itself, so an
+// edit that leaves it waiting updates the task in place.
+const waitingKey = (row: Expense, kind: "needs_amount" | "split_failed") =>
+  `expense:${row.templateLineageId && row.period ? `${row.templateLineageId}:${row.period}` : row.id}:${kind}`;
+
+// Where the person fixes a split that failed: the rule form in Settings,
+// already pointed at the cost.
+function ruleHref(row: Expense): string {
+  const cover = row.templateLineageId ? `template:${row.templateLineageId}` : `category:${row.category}`;
+  return `/settings/people?${new URLSearchParams({ cover })}#split`;
+}
+
+// The task this expense should have now, or null when it waits on nobody.
+function waitingTask(row: Expense): InboxTask | null {
+  if (row.status === "needs_amount") {
+    return {
+      key: waitingKey(row, "needs_amount"),
+      kind: "bill_needs_amount",
+      to: "group",
+      title: `${row.description} is waiting for its amount`,
+      detail: `Due ${shortDate(row.date, "")}`,
+      link: { label: "Enter amount", href: `/expenses/${row.id}` },
+    };
+  }
+  if (row.status === "unassigned") {
+    return {
+      key: waitingKey(row, "split_failed"),
+      kind: "split_failed",
+      to: "group",
+      title: `${row.description} could not be split`,
+      detail: `${shortDate(row.date, "")} \u00b7 not in the balance: ${REASON_TEXT[row.unassignedReason ?? ""] ?? "its shares could not be worked out"}`,
+      link: { label: "Add the income", href: ruleHref(row) },
+    };
+  }
+  return null;
+}
+
+// Makes the Inbox say what this expense is now: posts its task if it waits,
+// and closes the tasks of the row it replaces (`old`) that no longer apply.
+async function syncWaiting(tx: Db, row: Expense, old?: Expense) {
+  const task = waitingTask(row);
+  if (old) await resolveWaiting(tx, old, task?.key);
+  if (task) await post(tx, row.householdId, task);
+}
+
+// Closes whatever tasks the expense has, except `keep`.
+export async function resolveWaiting(tx: Db, row: Expense, keep?: string) {
+  for (const kind of ["needs_amount", "split_failed"] as const) {
+    const key = waitingKey(row, kind);
+    if (key !== keep) await resolve(tx, row.householdId, key);
+  }
+}
+
 async function insertResolved(
   tx: Db,
   values: typeof expense.$inferInsert,
@@ -267,6 +325,7 @@ export async function createExpense(
           .insert(expense)
           .values({ ...base, status: "needs_amount" })
           .returning();
+        await syncWaiting(tx, row!);
         await writeAudit(tx, {
           householdId,
           actor,
@@ -297,6 +356,7 @@ export async function createExpense(
           ...(t.accountId ? { accountId: t.accountId } : {}),
         },
       });
+      await syncWaiting(tx, row);
       // A card purchase that arrived before this cost was posted is the same money.
       // Matching never stops a cost posting: in a savepoint, and logged if it fails.
       try {
@@ -401,6 +461,7 @@ export async function createExpense(
     });
     // A bank purchase tied to the old version follows the new one, and so
     // does a card payment it holds.
+    await syncWaiting(tx, row, old);
     if (old) {
       await followEdit(tx, old, row, actor);
       await followPayment(tx, old, row);
@@ -605,6 +666,7 @@ export async function settle(tx: Db, actor: Member, row: Expense, resolved: Reso
     entity: { type: "expense", id: row.id },
     detail: { status: updated!.status },
   });
+  await syncWaiting(tx, updated!, row);
   return { ...updated!, shares: resolved.ok ? resolved.shares : {} };
 }
 
@@ -687,6 +749,7 @@ export async function voidExpense(db: Db, actor: Member, expenseId: string, via:
       entity: { type: "expense", id: row.id },
       detail: { was: row.status },
     });
+    await resolveWaiting(tx, row);
     await dropPayment(tx, row, actor);
     await releaseTie(tx, row, actor);
   });

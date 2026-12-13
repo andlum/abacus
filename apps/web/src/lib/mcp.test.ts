@@ -85,7 +85,7 @@ const dinner = (over: object = {}) =>
     ...over,
   });
 
-const READ_TOOLS = ["get_context", "list_expenses", "get_balance", "list_attention", "preview_split"];
+const READ_TOOLS = ["get_context", "list_expenses", "get_balance", "list_attention", "list_inbox", "preview_split"];
 const WRITE_TOOLS = ["add_expense", "edit_expense", "void_expense"];
 
 // A token made with the old propose permission, before agents could only read.
@@ -159,7 +159,7 @@ describe("the protocol", () => {
     expect(status).toBe(202);
   });
 
-  it("lists the five read tools and nothing else, even to a token made with the old propose permission", async () => {
+  it("lists the six read tools and nothing else, even to a token made with the old propose permission", async () => {
     const names = async (t: string) => (await post(rpc("tools/list"), { token: t })).json.result.tools.map((x: { name: string }) => x.name).sort();
     const proposer = await oldProposeToken("Bookkeeper");
     expect(await names(token)).toEqual([...READ_TOOLS].sort());

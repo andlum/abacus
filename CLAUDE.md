@@ -97,6 +97,11 @@ migration or an API shape.
   shape the spec doesn't describe, so a new or changed route changes the spec
   in the same commit. The iOS models in `apps/ios/Abacus/Models.swift` follow
   the spec by hand; update them too.
+- **The Inbox** (`src/lib/inbox`, spec `docs/specs/2026-12-13-inbox.md`) holds
+  what needs a person to act. Features reach it only through
+  `src/lib/inbox/index.ts`: `post` and `resolve` inside the transaction that
+  changes the thing, `read` for the header button, `GET /api/v1/inbox` and
+  `list_inbox`. A new kind passes the three-part test in that file.
 - **The phone shows `shares`** and calls `POST /expenses/preview` while an
   amount is typed.
 - **The daily job** is `src/lib/daily-job.ts`, started from
