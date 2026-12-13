@@ -93,6 +93,11 @@ The upload doesn't ask about export compliance:
 configurations, because the app only uses the system's HTTPS. Revisit it if
 the app ever adds its own encryption.
 
+`Abacus/PrivacyInfo.xcprivacy` declares why the app reads `UserDefaults`
+(reason `CA92.1`: its own server address). App Store Connect refuses or
+flags an upload that uses such an API without a declared reason, so add one
+there when the app starts using another.
+
 External testers need Beta App Review. The reviewer has to sign in, so the
 review notes must give a server address they can reach (not `localhost`) and
 a token for a demo group with invented data. Make the token under Settings →
