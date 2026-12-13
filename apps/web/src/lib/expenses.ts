@@ -193,13 +193,6 @@ export function validCents(n: number): boolean {
 const waitingKey = (row: Expense, kind: "needs_amount" | "split_failed") =>
   `expense:${row.templateLineageId && row.period ? `${row.templateLineageId}:${row.period}` : row.id}:${kind}`;
 
-// Where the person fixes a split that failed: the rule form in Settings,
-// already pointed at the cost.
-function ruleHref(row: Expense): string {
-  const cover = row.templateLineageId ? `template:${row.templateLineageId}` : `category:${row.category}`;
-  return `/settings/people?${new URLSearchParams({ cover })}#split`;
-}
-
 // The task this expense should have now, or null when it waits on nobody.
 function waitingTask(row: Expense): InboxTask | null {
   if (row.status === "needs_amount") {
@@ -219,7 +212,9 @@ function waitingTask(row: Expense): InboxTask | null {
       to: "group",
       title: `${row.description} could not be split`,
       detail: `${shortDate(row.date, "")} \u00b7 not in the balance: ${REASON_TEXT[row.unassignedReason ?? ""] ?? "its shares could not be worked out"}`,
-      link: { label: "Add the income", href: ruleHref(row) },
+      // The expense's page says what is missing and splits it with today's
+      // rules, or a split picked there.
+      link: { label: "Fix the split", href: `/expenses/${row.id}` },
     };
   }
   return null;

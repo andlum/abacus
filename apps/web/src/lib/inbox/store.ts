@@ -15,7 +15,9 @@ export async function upsertOpen(tx: Db, householdId: string, task: InboxTask): 
   };
   await tx
     .insert(inboxTask)
-    .values({ householdId, key: task.key, ...words })
+    // clock_timestamp, not now(): tasks posted in one transaction (postDue
+    // catching up several months) keep the order they were posted in.
+    .values({ householdId, key: task.key, ...words, postedAt: sql`clock_timestamp()` })
     .onConflictDoUpdate({
       target: [inboxTask.householdId, inboxTask.key],
       targetWhere: isNull(inboxTask.resolvedAt),
@@ -30,7 +32,8 @@ export async function closeOpen(tx: Db, householdId: string, key: string): Promi
     .where(and(eq(inboxTask.householdId, householdId), eq(inboxTask.key, key), isNull(inboxTask.resolvedAt)));
 }
 
-// The open tasks for the whole group and for one member, oldest first.
+// The open tasks for the whole group and for one member, oldest first. Two
+// posted in the same instant come in key order, so the list never shuffles.
 export async function openFor(db: Db, householdId: string, memberId: string): Promise<InboxTaskRow[]> {
   return db
     .select()
@@ -42,5 +45,5 @@ export async function openFor(db: Db, householdId: string, memberId: string): Pr
         or(isNull(inboxTask.toMemberId), eq(inboxTask.toMemberId, memberId)),
       ),
     )
-    .orderBy(asc(inboxTask.postedAt), asc(inboxTask.id));
+    .orderBy(asc(inboxTask.postedAt), asc(inboxTask.key));
 }

@@ -5,6 +5,17 @@ import { expect, test, type Page } from "@playwright/test";
 // state the previous one left.
 test.describe.configure({ mode: "serial" });
 
+// The Inbox button is a client component: a click that lands before the page
+// hydrates does nothing, so click until the panel opens.
+async function openInbox(page: Page, name: string) {
+  const inbox = page.getByRole("dialog", { name: "Inbox" });
+  await expect(async () => {
+    await page.getByRole("button", { name }).click();
+    await expect(inbox).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return inbox;
+}
+
 async function signIn(page: Page, who: "Alex" | "Sam", today: string) {
   await page.goto("/dev-sign-in");
   await page.getByLabel(/Pretend today is/).fill(today);
@@ -104,8 +115,7 @@ test("a bill whose amount varies waits for its amount", async ({ page }) => {
   // Home has no To do card; the waiting bill is in the Inbox, on every page.
   await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0);
   await page.goto("/activity");
-  await page.getByRole("button", { name: "Inbox, 1 need you" }).click();
-  const inbox = page.getByRole("dialog", { name: "Inbox" });
+  const inbox = await openInbox(page, "Inbox, 1 need you");
   await expect(inbox).toContainText("Utilities is waiting for its amount");
   await expect(inbox).toContainText("Due 15 Mar 2027");
   await inbox.getByRole("link", { name: "Enter amount" }).click();
@@ -351,18 +361,16 @@ test("a bill that cannot be split shows the fix before it is saved", async ({ pa
 
   // The amount is more than Sam's fixed 200.00 can cover, so the bill is
   // left unsplit: still one task in the Inbox, now about the split.
-  await page.getByRole("button", { name: "Inbox, 1 need you" }).click();
-  const inbox = page.getByRole("dialog", { name: "Inbox" });
+  const inbox = await openInbox(page, "Inbox, 1 need you");
   await expect(inbox).toContainText("Utilities could not be split");
-  await expect(inbox.getByRole("link", { name: "Add the income" })).toHaveAttribute("href", /cover=template%3A/);
-  await page.keyboard.press("Escape");
-
-  // Picking a split on the expense's own page fixes it, and the task goes.
-  await ledger.getByRole("link", { name: "Fix it" }).locator("visible=true").click();
-  await page.getByText("Split this one differently").click();
-  await page.getByLabel("How to split").selectOption({ label: "Evenly" });
-  await expect(page.getByRole("region", { name: "Split preview" })).toContainText("Alex will owe Sam $75.00 for this.");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // The task leads to the expense's own page, where picking a split fixes it
+  // and the task goes.
+  await inbox.getByRole("link", { name: "Fix the split" }).click();
+  const fix = page.getByRole("region", { name: "Fix the split" });
+  await fix.getByText("Pick a split for this one").click();
+  await fix.getByLabel("How to split").selectOption({ label: "Evenly" });
+  await expect(fix.getByRole("region", { name: "Split preview" })).toContainText("Alex will owe Sam $75.00 for this.");
+  await fix.getByRole("button", { name: "Split it now" }).click();
   await expect(page.getByRole("button", { name: "Inbox", exact: true })).toBeVisible();
 });
 

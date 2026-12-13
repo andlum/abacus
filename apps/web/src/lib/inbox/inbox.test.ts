@@ -95,6 +95,8 @@ describe("post, resolve and read", () => {
 
   it("is New with one open task, Quiet with none, oldest first", async () => {
     expect(await read(w.db, w.alex)).toEqual({ tasks: [], count: 0, state: "quiet" });
+    // Posted back to back, these can share an instant in PGlite; then key
+    // order decides, so the order is the same on every run.
     await post(w.db, w.householdId, task({ key: "a", title: "First" }));
     await post(w.db, w.householdId, task({ key: "b", title: "Second" }));
     const view = await read(w.db, w.alex);
@@ -173,12 +175,12 @@ describe("a bill waiting for its amount", () => {
 });
 
 describe("an expense whose split failed", () => {
-  it("is posted once, to the group, with a link to the rule form", async () => {
+  it("is posted once, to the group, with a link to the expense's page", async () => {
     const e = await stuck();
     const rows = await open();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ kind: "split_failed", toMemberId: null, key: `expense:${e.id}:split_failed` });
-    expect(rows[0]!.linkHref).toBe("/settings/people?cover=category%3Adining#split");
+    expect(rows[0]!.linkHref).toBe(`/expenses/${e.id}`);
   });
 
   it("is resolved by fixUnassigned", async () => {

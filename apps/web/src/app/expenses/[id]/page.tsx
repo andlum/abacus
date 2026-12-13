@@ -8,7 +8,8 @@ import { expenseHistory } from "@/lib/expense-history";
 import { centsToDecimal, formatCents } from "@abacus/core/money";
 import { requireHousehold } from "@/lib/session";
 import { ActionForm } from "../../action-form";
-import { enterAmountAction, notThisPurchaseAction, saveExpense, voidExpenseAction } from "../../actions";
+import { enterAmountAction, fixUnassignedAction, notThisPurchaseAction, saveExpense, voidExpenseAction } from "../../actions";
+import { REASON_TEXT } from "@/lib/rule-text";
 import { returnTo } from "@/lib/return-to";
 import { DetailFields } from "../../detail-fields";
 import { OptionalRule } from "../../rule-fields";
@@ -171,6 +172,33 @@ export default async function EditExpense({
     <Shell {...ctx} title={`Edit: ${e.description}`}>
       {paidFromLine}
       {tieLine}
+      {e.status === "unassigned" && (
+        // The way out of the Inbox task for a split that failed.
+        <section aria-label="Fix the split" className="panel">
+          <p className="mt-0">
+            This expense could not be split: {REASON_TEXT[e.unassignedReason ?? ""] ?? "its shares could not be worked out"}. It
+            is not in the balance. Splitting it now uses the rules and incomes in force today, or a split you pick.
+          </p>
+          <ActionForm action={fixUnassignedAction} done="Split saved">
+            <input type="hidden" name="expenseId" value={e.id} />
+            {/* Read by the preview: the split is worked out as of today. */}
+            <input type="hidden" name="amount" value={centsToDecimal(e.totalCents!)} />
+            <input type="hidden" name="date" value={today} />
+            <input type="hidden" name="payerId" value={e.payerId} />
+            <input type="hidden" name="category" value={e.category} />
+            <OptionalRule summary="Pick a split for this one" members={people} prefix="rule_" byIncome={ctx.home.kind === "household"} />
+            <SplitPreview people={people} submit="Split it now" />
+          </ActionForm>
+          <p className="note mb-0">
+            <Link
+              href={`/settings/people?${new URLSearchParams({ cover: e.templateLineageId ? `template:${e.templateLineageId}` : `category:${e.category}` })}#split`}
+            >
+              Add a lasting rule
+            </Link>{" "}
+            so the next one splits by itself.
+          </p>
+        </section>
+      )}
       <p className="note">
         Saving keeps the old expense on record as replaced and enters a new one. The new one is split by the rules of
         its date, unless you pick a split below.

@@ -35,11 +35,8 @@ SELECT e."household_id",
     WHEN 'ratio_unavailable' THEN 'it is split by income, and the income ratio could not be worked out'
     ELSE 'its shares could not be worked out'
   END,
-  'Add the income',
-  '/settings/people?cover=' || CASE
-    WHEN e."template_lineage_id" IS NOT NULL THEN 'template%3A' || e."template_lineage_id"
-    ELSE 'category%3A' || e."category"
-  END || '#split',
+  'Fix the split',
+  '/expenses/' || e."id",
   e."created_at",
   e."created_at"
 FROM "expense" e

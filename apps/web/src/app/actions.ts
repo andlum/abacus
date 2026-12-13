@@ -11,7 +11,7 @@ import { bankRuntime, finishRelink, requireBank, startLink, webhookUrl } from "@
 import { addAccount, renameAccount, setAccountArchived, setAccountKind } from "@/lib/accounts";
 import { addCategory, addStarterCategories, removeCategory, renameCategory, setCategoryTax } from "@/lib/categories";
 import { UserError } from "@abacus/core/errors";
-import { type ExpenseDetail, createExpense, editExpense, enterAmount, getExpense, postEarlier, voidExpense } from "@/lib/expenses";
+import { type ExpenseDetail, createExpense, editExpense, enterAmount, fixUnassigned, getExpense, postEarlier, voidExpense } from "@/lib/expenses";
 import { recordIncome, removeIncome, setShareMode } from "@/lib/incomes";
 import { parseCents } from "@abacus/core/money";
 import { claimInviteEmail, inviteLimits } from "@/lib/invite-limits";
@@ -182,6 +182,14 @@ export async function voidExpenseAction(_: ActionState, form: FormData): Promise
 export async function enterAmountAction(_: ActionState, form: FormData): Promise<ActionState> {
   return attempt(async ({ me, db }) => {
     await enterAmount(db, me, field(form, "expenseId"), moneyField(form, "amount", "the amount")!);
+  });
+}
+
+// Splits an expense that could not be split, by the rules and incomes in
+// force today, or by a split picked for it. Used on the expense's own page.
+export async function fixUnassignedAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return attempt(async ({ me, db, members, today }) => {
+    await fixUnassigned(db, me, field(form, "expenseId"), today, readRule(form, "rule_", members) ?? undefined);
   });
 }
 
