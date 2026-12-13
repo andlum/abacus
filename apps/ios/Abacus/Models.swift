@@ -208,7 +208,8 @@ struct CardLine: Codable, Identifiable, Hashable, Sendable {
     let latestPayment: CardPayment?
 }
 
-struct CardList: Codable, Sendable {
+// GET /accounts. Not `CardList`: that name is the card view in Theme.swift.
+struct CardLines: Codable, Sendable {
     let accounts: [CardLine]
 }
 
