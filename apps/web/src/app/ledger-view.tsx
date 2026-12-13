@@ -14,7 +14,15 @@ import { accountText, LinkButton, Money, shortName } from "./ui";
 
 type Ctx = Awaited<ReturnType<typeof requireHousehold>>;
 
-const SOURCE_TEXT: Record<string, string> = { template: "Recurring", manual: "By hand", import: "Import", agent: "By an agent", bank: "From a bank" };
+// Typed by the source list, so a new source without a label fails typecheck.
+const SOURCE_TEXT: Record<(typeof EXPENSE_SOURCES)[number], string> = {
+  template: "Recurring",
+  manual: "By hand",
+  import: "Import",
+  agent: "By an agent",
+  bank: "From a bank",
+  card_payment: "Card payment",
+};
 // The filters the form sends, in the address. `min` and `max` are typed as
 // amounts ("12.50") and become cents for the list.
 export const KEYS = ["month", "q", "from", "to", "category", "payer", "account", "accountKind", "source", "status", "min", "max"] as const;
@@ -259,7 +267,7 @@ export async function LedgerView({ ctx, raw }: { ctx: Ctx; raw: LedgerParams }) 
                 <th>Paid by</th>
                 {members.map((m) => (
                   <th className="num" key={m.id}>
-                    {m.displayName}&apos;s segment
+                    {m.displayName}&apos;s share
                   </th>
                 ))}
               </tr>

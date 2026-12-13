@@ -69,7 +69,7 @@ export function ToDo({ ctx, attention }: { ctx: Ctx; attention: Attention }) {
                 return (
                   <li key={e.id} className="py-3 [overflow-wrap:anywhere]">
                     {shortDate(e.date, today)} · <strong>{e.description}</strong> · <Money cents={e.totalCents} />:{" "}
-                    {REASON_TEXT[e.unassignedReason ?? ""] ?? "its segments could not be worked out"}.
+                    {REASON_TEXT[e.unassignedReason ?? ""] ?? "its shares could not be worked out"}.
                     <ActionForm action={fixUnassignedAction} done="Split saved">
                       <input type="hidden" name="expenseId" value={e.id} />
                       {/* Read by the preview: the split is worked out as of today. */}

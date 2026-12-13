@@ -117,8 +117,8 @@ export function ImportForm({ people }: { people: Person[] }) {
                 <th>Expense</th>
                 <th className="num">Total</th>
                 <th>Paid by</th>
-                <th>Segments now</th>
-                <th>Segments after</th>
+                <th>Shares now</th>
+                <th>Shares after</th>
               </tr>
             </thead>
             <tbody>

@@ -669,7 +669,7 @@ export async function fixUnassigned(
       chosen: rule ? { rule, by: actor.id } : undefined,
     });
     if (!resolved.ok) {
-      throw new UserError(`the segments still cannot be computed (${resolved.reason.replaceAll("_", " ")})`);
+      throw new UserError(`the shares still cannot be computed (${resolved.reason.replaceAll("_", " ")})`);
     }
     return settle(tx, actor, row, resolved, "expense.fixed", row.totalCents!);
   });

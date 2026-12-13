@@ -49,8 +49,8 @@ describe("explain", () => {
       "Income ratio: Alex 60%, Sam 40%.",
       "Alex: 60% of $1,000.01 = $600.006, rounded down to $600.00.",
       "Sam: 40% of $1,000.01 = $400.004, rounded down to $400.00.",
-      "Rounding every segment down left 1 cent, which went to Sam by a random draw (seed rent:2026-10).",
-      "Segments: Alex $600.00, Sam $400.01.",
+      "Rounding every share down left 1 cent, which went to Sam by a random draw (seed rent:2026-10).",
+      "Shares: Alex $600.00, Sam $400.01.",
       "So Sam owes Alex $400.01 for this.",
     ]);
   });
@@ -99,7 +99,7 @@ describe("explain", () => {
       "First, Sam pays $200.00. That leaves $100.00.",
       "Alex: 75% of $100.00 = $75.00.",
       "Sam: 25% of $100.00 = $25.00, plus $200.00 first = $225.00.",
-      "Segments: Alex $75.00, Sam $225.00.",
+      "Shares: Alex $75.00, Sam $225.00.",
       "So Alex owes Sam $75.00 for this.",
     ]);
   });

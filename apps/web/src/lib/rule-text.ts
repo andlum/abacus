@@ -103,11 +103,11 @@ export function explain(c: ExpenseComputation, shares: Record<string, number>, p
   const { leftoverCents, receivedBy } = c.rounding;
   if (leftoverCents > 0) {
     lines.push(
-      `Rounding every segment down left ${leftoverCents === 1 ? "1 cent" : `${leftoverCents} cents`}, ` +
+      `Rounding every share down left ${leftoverCents === 1 ? "1 cent" : `${leftoverCents} cents`}, ` +
         `which went to ${receivedBy.map(name).join(" and ")} by a random draw (seed ${c.seed}).`,
     );
   }
-  lines.push(`Segments: ${people.map((p) => `${p.displayName} ${formatCents(shares[p.id] ?? 0)}`).join(", ")}.`);
+  lines.push(`Shares: ${people.map((p) => `${p.displayName} ${formatCents(shares[p.id] ?? 0)}`).join(", ")}.`);
 
   // What it does to the balance: everyone else owes the payer their share.
   const owing = ids.filter((id) => id !== c.payerId && (shares[id] ?? 0) > 0);
