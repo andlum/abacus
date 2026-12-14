@@ -132,61 +132,78 @@ tr.hl td{background:var(--mist)}
 .wall .inside{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .arr{text-align:center;color:var(--muted-foreground);font-size:22px}
 
-.mail{background:var(--card);border:2px solid var(--edge);border-radius:16px;box-shadow:var(--shadow-soft);padding:0;overflow:hidden;font-size:14px}
-.mail .mh{padding:14px 20px;border-bottom:1px solid var(--border);display:grid;gap:2px;font-size:13px;color:var(--muted-foreground)}
-.mail .mh b{color:var(--foreground);font-size:15px}
-.mail .mb{padding:18px 20px;display:grid;gap:12px}
-.mail .mb p{margin:0}
-.mail ul{margin:0;padding-left:18px;display:grid;gap:6px}
-.mail .ft{font-size:12px;color:var(--muted-foreground);border-top:1px solid var(--border);padding-top:12px}
-.sw{display:grid;grid-template-columns:auto 1fr;gap:2px 0;padding:12px 0;border-top:1px solid var(--border)}
+.sw{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--border);align-items:center}
 .sw:first-of-type{border-top:0}
-.sw .t{font-weight:600}.sw .d{grid-column:2;color:var(--muted-foreground);font-size:13px}
+.sw .t{font-weight:600}.sw .d{grid-column:1;color:var(--muted-foreground);font-size:13px}
+.sw .tg{grid-row:1 / span 2;grid-column:2}
+.tg{display:inline-block;width:44px;height:26px;border-radius:999px;background:var(--muted);border:1px solid var(--input);position:relative}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0 / 25%)}
+.tg.on{background:var(--primary);border-color:var(--primary)}
+.tg.on::after{left:20px}
+.ios{width:375px;border:2px solid var(--edge);border-radius:40px;overflow:hidden;background:var(--background);box-shadow:var(--shadow-soft)}
+.ios .bar{display:flex;justify-content:space-between;padding:14px 26px 6px;font:600 13px var(--sans)}
+.ios .nb{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 4px;color:var(--primary);font-size:15px}
+.ios .body{padding:4px 16px 24px}
+.ios .ttl{font:900 30px/1.15 var(--serif);margin:6px 0 4px}
+.ios .grp{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:4px 14px;margin-top:14px}
+.ios .tabs{display:flex;justify-content:space-around;border-top:1px solid var(--border);padding:10px 0 22px;font-size:11px;color:var(--muted-foreground)}
+.lock{width:375px;height:560px;border-radius:40px;overflow:hidden;border:2px solid var(--edge);background:linear-gradient(160deg,#1F4A38,#13261F 60%,#0d1b16);color:#FFF4E2;position:relative;box-shadow:var(--shadow-soft)}
+.lock .time{text-align:center;font:200 76px/1 var(--sans);margin-top:58px;letter-spacing:-.02em}
+.lock .date{text-align:center;font:500 16px var(--sans);opacity:.85;margin-top:4px}
+.note-i{margin:0 12px 10px;background:rgb(255 244 226 / 18%);backdrop-filter:blur(10px);border-radius:20px;padding:12px 14px;display:grid;grid-template-columns:38px 1fr auto;gap:2px 10px;font-size:14px}
+.note-i .ic{grid-row:1 / span 2;width:38px;height:38px;border-radius:9px;background:#13261F;display:grid;place-items:center;border:1px solid rgb(255 244 226 / 25%)}
+.note-i .ic i{width:18px;height:18px;border-radius:50%;background:#F07A1A;display:block}
+.note-i .a{font-weight:600}.note-i .w{font-size:12px;opacity:.7}
+.note-i .b{grid-column:2 / span 2}
+.stack{position:absolute;left:0;right:0;bottom:40px}
+.stack .under{margin:-6px 24px 0;height:10px;border-radius:0 0 16px 16px;background:rgb(255 244 226 / 10%)}
+.cardrow{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
 .lnav a{display:block;padding:6px 12px;border-radius:10px;color:var(--muted-foreground);font-weight:500}
 .lnav a.on{background:var(--secondary);color:var(--secondary-foreground)}
 .sgrid{display:grid;grid-template-columns:12rem minmax(0,1fr);gap:32px}
-.how{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--border)}
-.no-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-</style></head><body><div class="doc"><div class="top"><div><h1>Notifications: each person chooses</h1><p class="lede">Boards for the spec <code>docs/specs/2026-12-13-notifications.md</code>. The new Settings page, on a desktop and a phone, the email for one change and for several, the page the off link opens, and where events come from.</p><span class="warnbar">These are drawings, not captures from the running app.</span><div class="key"><span><span class="q">Q2</span> the spec question this depends on</span><span>Dashed boxes come later, or only on some servers.</span><span>Alex, Sam and every amount are invented.</span></div></div><button class="toggle" onclick="var r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=d?'light':'dark'">Switch light / dark</button></div>
+.ro{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border)}
+.ro:first-of-type{border-top:0}
+.capt{font:600 13px var(--sans);margin:12px 0 0;max-width:375px}
+.capt span{display:block;font-weight:400;color:var(--muted-foreground)}
+.capt span.q{display:inline-block;color:var(--grove);font-weight:700}
+</style></head><body><div class="doc"><div class="top"><div><h1>Notifications: push to the phone</h1><p class="lede">Boards for the spec <code>docs/specs/2026-12-13-notifications.md</code>. Push notifications on the iOS app only, no email. The phone's Notifications screen and its other states, what arrives on the lock screen, what web Settings shows, and where events come from.</p><span class="warnbar">These are drawings, not captures from the running app.</span><div class="key"><span><span class="q">Q2</span> the spec question this depends on</span><span>Dashed boxes come later, or only on some servers.</span><span>Alex, Sam and every amount are invented.</span></div></div><button class="toggle" onclick="var r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=d?'light':'dark'">Switch light / dark</button></div>
 
-<section class="band"><h2>Settings → Notifications<small>1000px window <span class="q">Q2</span> <span class="q">Q5</span></small></h2><p class="cap">A sixth section, last in the nav. The only Settings page about the person looking, not the group, and it says so. Five switches, all off until the person turns them on. In stage 1 email is the only way, so "How" is a line, not a choice. Alex has turned on new expenses and payments.</p>
+<section class="band"><h2>The phone: Notifications<small>iPhone, 375pt <span class="q">Q6</span></small></h2><p class="cap">Reached from a gear beside Sign out. Four switches, all off until the person turns one on. Turning on the first one is when iOS asks for permission, not at sign-in. Alex has turned on new expenses and payments. A phone signed in to Home hears about Home only.</p>
+<div class="cardrow">
+<div><div class="ios"><div class="bar"><span>9:41</span><span>●●● ▮</span></div><div class="nb"><span>‹ Balance</span><span></span></div><div class="body"><div class="ttl">Notifications</div><p class="note" style="margin:0">Only you see these. They are for Home.</p>
+<div class="grp"><div class="sw"><span class="t">New expenses</span><span class="d">Anything added: typed in, a recurring cost posting, a card purchase shared, a bill getting its amount.</span><span class="tg on"></span></div>
+<div class="sw"><span class="t">Edits</span><span class="d">An expense saved with changes.</span><span class="tg"></span></div>
+<div class="sw"><span class="t">Removed expenses</span><span class="d">An expense removed.</span><span class="tg"></span></div>
+<div class="sw"><span class="t">Payments to or from me</span><span class="d">A payment someone else records, changes or undoes, where you paid or were paid.</span><span class="tg on"></span></div></div>
+<p class="note" style="font-size:13px">An agent's change counts like anyone's. Nothing about incomes is ever sent.</p></div><div class="tabs"><span>⚖︎<br>Balance</span><span>☰<br>Expenses</span></div></div><p class="capt">Allowed, two switches on</p></div>
+<div><div class="ios"><div class="bar"><span>9:41</span><span>●●● ▮</span></div><div class="nb"><span>‹ Balance</span><span></span></div><div class="body"><div class="ttl">Notifications</div><p class="note" style="margin:0">Only you see these. They are for Home.</p>
+<div class="grp" style="background:var(--muted)"><p style="margin:10px 0 4px;font-weight:600">Notifications are off for Clementine in iOS Settings.</p><p class="note" style="margin:0 0 10px">Your choices are saved, but nothing will arrive until you allow them. <span class="u" style="color:var(--primary)">Open iOS Settings</span></p></div>
+<div class="grp"><div class="sw"><span class="t">New expenses</span><span class="tg on"></span></div><div class="sw"><span class="t">Edits</span><span class="tg"></span></div><div class="sw"><span class="t">Removed expenses</span><span class="tg"></span></div><div class="sw"><span class="t">Payments to or from me</span><span class="tg on"></span></div></div></div><div class="tabs"><span>⚖︎<br>Balance</span><span>☰<br>Expenses</span></div></div><p class="capt">Said no to the permission prompt</p></div>
+<div><div class="ios" style="border-style:dashed"><div class="bar"><span>9:41</span><span>●●● ▮</span></div><div class="nb"><span>‹ Balance</span><span></span></div><div class="body"><div class="ttl">Notifications</div>
+<div class="grp" style="background:var(--muted)"><p style="margin:10px 0 4px;font-weight:600">This server can't send notifications.</p><p class="note" style="margin:0 0 10px">Whoever runs it hasn't set it up with Apple. The switches are hidden until they do.</p></div></div><div class="tabs" style="margin-top:260px"><span>⚖︎<br>Balance</span><span>☰<br>Expenses</span></div></div><p class="capt">A self-hosted server with no Apple keys <span class="q">Q2</span><span>Under Question 2 A, this is most self-hosted servers.</span></p></div>
+</div></section>
+
+<section class="band"><h2>On the lock screen<small>one change, and one sweep with several <span class="q">Q3</span> <span class="q">Q4</span></small></h2><p class="cap">Left: one change in a sweep. Right: four changes in the same minute make one push that counts them. Sentences match the Activity page, because both come from <code>describe()</code>. iOS stacks a group's pushes together. A tap on an expense opens Expenses; a payment opens Balance.</p>
+<div class="cardrow">
+<div><div class="lock"><div class="time">9:41</div><div class="date">Saturday 13 December</div><div class="stack"><div class="note-i"><span class="ic"><i></i></span><span class="a">Clementine · Home</span><span class="w">now</span><span class="b">Sam added Groceries: $120.00, your share $60.00</span></div></div></div><p class="capt">Question 4 A: description, total and your share<span>Under B: "Sam added Groceries in Home." Under C: "1 change in Home."</span></p></div>
+<div><div class="lock"><div class="time">9:41</div><div class="date">Saturday 13 December</div><div class="stack"><div class="note-i"><span class="ic"><i></i></span><span class="a">Clementine · Home</span><span class="w">now</span><span class="b">4 changes: Electricity, Hardware store, Groceries, and Sam paid you $200.00</span></div><div class="under"></div></div></div><p class="capt">Question 3 A: one push per sweep<span>Under B these are four buzzes, stacked.</span></p></div>
+<div><div class="lock"><div class="time">9:41</div><div class="date">Saturday 13 December</div><div class="stack"><div class="note-i"><span class="ic"><i></i></span><span class="a">Clementine · Home</span><span class="w">2m ago</span><span class="b">Your agent added Hardware store: $35.00, your share $17.50</span></div></div></div><p class="capt">Your own agent's change <span class="q">Q5</span><span>Under Question 5 A. Under B, Alex gets nothing; Sam sees "Alex's agent added…".</span></p></div>
+</div></section>
+
+<section class="band"><h2>Web Settings → Notifications<small>1000px window <span class="q">Q6</span></small></h2><p class="cap">Under Question 6 A: a short section in web Settings that shows what is on and how many phones get it, and sends the person to the app to change it. Under B there is no web section; under C these become switches.</p>
 <div class="frame" style="width:1000px"><div class="hd"><div class="l"><span class="mark"><i></i></span><span class="word">clementine</span><span class="pill">Home ▾</span></div><div class="r"><span class="pill">Alex</span></div></div>
 <div class="nav"><a>Home</a><a>Ledger</a><a>Activity</a><a class="on">Settings</a></div>
 <div class="main"><div class="sgrid"><nav class="lnav"><a>People</a><a>Categories</a><a>Connected accounts</a><a>Export and import</a><a>Agents</a><a class="on">Notifications</a></nav>
-<div><h2 class="h2">Notifications</h2><p class="note">Only you see these. They are for Home, the group you are in.</p>
-<div class="card" style="margin-top:16px"><h4>Tell me when</h4>
-<div class="sw"><span class="ck on"></span><span class="t">New expenses</span><span class="d">Anything added: typed in, a recurring cost posting, a card purchase shared, a bill getting its amount.</span></div>
-<div class="sw"><span class="ck"></span><span class="t">Edits</span><span class="d">An expense saved with changes.</span></div>
-<div class="sw"><span class="ck"></span><span class="t">Removed expenses</span><span class="d">An expense removed.</span></div>
-<div class="sw"><span class="ck on"></span><span class="t">Payments to or from me</span><span class="d">A payment someone else records, changes or undoes, where you paid or were paid.</span></div>
-<div class="sw ring" style="border-radius:8px"><span class="ck"></span><span class="t">What my agents do</span><span class="d">Anything your own agents add, change or remove. Without this, their work counts as yours and you don't hear about it.</span></div>
-<p class="note" style="margin-top:12px">Nothing about incomes is ever sent.</p>
-<div class="how"><span><b style="font-weight:600">How</b> <span class="m">· Email to alex@example.com</span></span><span class="ghost" style="padding:6px 12px">Push to this phone · stage 2, when the server has Apple keys</span></div>
-<div class="foot"><span class="m">Sent at most every 5 minutes, gathered into one email.</span><span class="pill p">Save</span></div></div>
+<div><h2 class="h2">Notifications</h2><p class="note">Only you see these. Notifications go to the Clementine app on your phone, for Home.</p>
+<div class="card" style="margin-top:16px;max-width:560px"><div class="ro"><span>New expenses</span><b>On</b></div><div class="ro"><span>Edits</span><span class="m">Off</span></div><div class="ro"><span>Removed expenses</span><span class="m">Off</span></div><div class="ro"><span>Payments to or from me</span><b>On</b></div>
+<div class="foot"><span class="m">Sent to 1 phone. Change these in the Clementine app.</span></div></div>
 </div></div></div></div></section>
 
-<section class="band"><h2>On a phone, and with no mail set up<small>375px and 640px</small></h2><p class="cap">Left: the same page on a phone, reached from the Settings list. Right: a development server with no <code>SMTP_URL</code>. The page still saves, and says nothing will be sent. A production server cannot be in this state.</p>
-<div style="display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap">
-<div class="frame phone"><div class="hd"><div class="l"><span class="mark"><i></i></span></div><div class="r"><span class="pill">Alex</span></div></div><div class="main" style="padding:20px 16px"><p class="note" style="margin:0 0 8px">‹ Settings</p><h2 class="h2">Notifications</h2><p class="note">Only you see these. They are for Home.</p>
-<div class="card" style="padding:16px"><div class="sw"><span class="ck on"></span><span class="t">New expenses</span></div><div class="sw"><span class="ck"></span><span class="t">Edits</span></div><div class="sw"><span class="ck"></span><span class="t">Removed expenses</span></div><div class="sw"><span class="ck on"></span><span class="t">Payments to or from me</span></div><div class="sw"><span class="ck"></span><span class="t">What my agents do</span></div><div class="how"><span class="m">Email to alex@example.com</span></div><div class="foot" style="justify-content:flex-end"><span class="pill p">Save</span></div></div></div></div>
-<div class="frame" style="width:640px"><div class="main" style="padding:24px"><h2 class="h2">Notifications</h2><p class="note">Only you see these. They are for Home, the group you are in.</p><div class="card s" style="background:var(--muted);box-shadow:none;border-width:1px;border-color:var(--border)"><b>This server can't send mail, so these do nothing.</b><br><span class="m">Whoever runs it sets <code>SMTP_URL</code>. Your choices are saved for when it can.</span></div><div class="card" style="margin-top:16px"><div class="sw"><span class="ck on"></span><span class="t">New expenses</span></div><div class="sw"><span class="ck"></span><span class="t">Edits</span></div><p class="note">…</p></div></div></div>
-</div></section>
-
-<section class="band"><h2>The email<small>one change, and several <span class="q">Q3</span> <span class="q">Q4</span> <span class="q">Q6</span></small></h2><p class="cap">Left: one change in the 5-minute window. Right: four. Sentences match the Activity page, because both come from <code>describe()</code>. Each mail names the group and why it was sent, and has a link that turns off that one switch. Links go through <code>/go/&lt;group&gt;/…</code> so they open in the right group.</p>
-<div class="g2" style="max-width:1100px">
-<div class="mail"><div class="mh"><span>From: Clementine &lt;clementine@example.com&gt; · To: alex@example.com</span><b>Sam added Groceries · $120.00 · Home</b></div><div class="mb"><p>Sam added <b>Groceries</b> in Home on 12 Dec: $120.00, your share $60.00.</p><p><span class="u">See it in Clementine</span></p><p class="ft">You get this because you turned on "New expenses" for Home. <span class="u">Turn it off</span> · <span class="u">All notification settings</span></p></div></div>
-<div class="mail"><div class="mh"><span>From: Clementine &lt;clementine@example.com&gt; · To: alex@example.com</span><b>4 changes in Home</b></div><div class="mb"><ul><li>Clementine posted <b>Electricity</b>: $88.40, your share $44.20</li><li>Sam's agent added <b>Hardware store</b>: $35.00, your share $17.50</li><li>Sam imported 40 expenses</li><li>Sam paid you $200.00</li></ul><p><span class="u">See them in Activity</span></p><p class="ft">You get these because you turned on "New expenses" and "Payments to or from me" for Home. <span class="u">Turn off new expenses</span> · <span class="u">Turn off payments</span> · <span class="u">All notification settings</span></p></div></div>
-</div>
-<p class="cap" style="margin-top:20px">If Question 4 goes to B, every line drops the amounts: "Sam added an expense in Home", and the mail is only a link.</p></section>
-
-<section class="band"><h2>After "Turn it off"<small>640px</small></h2><p class="cap">The link works without signing in. It turns off one switch, never on, and says which. A changed or wrong link shows "This link doesn't work" and changes nothing.</p>
-<div class="frame" style="width:640px"><div class="hd"><div class="l"><span class="mark"><i></i></span><span class="word">clementine</span></div></div><div class="main"><h2 class="h2">New expenses is off</h2><p class="note">You won't get email about new expenses in Home. Your other choices are unchanged.</p><p style="margin-top:20px"><span class="pill o">Notification settings</span></p></div></div></section>
-
-<section class="band"><h2>Where events come from<small>the module <span class="q">Q1</span></small></h2><p class="cap">Features call nothing new. They already write an audit entry in the same transaction as each change. Every minute a sweep reads entries it has not handled, keeps the ones <code>events.ts</code> maps to a switch, works out who may hear each, and queues rows for people whose switch is on. Rows are gathered per person and sent. Nothing outside the orange box imports anything but <code>index.ts</code>; a test enforces it.</p>
+<section class="band"><h2>Where events come from<small>the module <span class="q">Q1</span> <span class="q">Q2</span></small></h2><p class="cap">Features call nothing new. They already write an audit entry in the same transaction as each change. Every minute a sweep reads entries it has not handled, keeps the ones <code>events.ts</code> maps to a switch, works out who may hear each, and queues rows for people whose switch is on and who have a phone. One push per person per group goes to Apple. Nothing outside the orange box imports anything but <code>index.ts</code>; a test enforces it.</p>
 <div class="arch"><div class="col"><div class="box"><code>expenses.ts</code> add, edit, void, recurring</div><div class="box"><code>bank.ts</code>, <code>card-payments.ts</code></div><div class="box"><code>transfer.ts</code> import</div><div class="box"><code>balance.ts</code>, <code>owed-back.ts</code> payments</div><div class="box"><code>incomes.ts</code> <span class="m">→ always "never"</span></div><div class="box" style="background:var(--muted);box-shadow:none"><code>writeAudit(tx, …)</code> → <code>audit_log</code></div></div>
 <div class="arr">→</div>
-<div class="wall"><div class="front"><b><code>lib/notifications/index.ts</code></b><br><code>runSweep</code> · <code>preferences</code> · <code>savePreferences</code> · <code>turnOffFromLink</code></div><div class="inside"><div class="box"><code>events.ts</code><br>81 actions → a switch or never</div><div class="box"><code>recipients.ts</code><br>joined, not removed, not the actor</div><div class="box"><code>prefs.ts</code><br>newest row per member</div><div class="box"><code>sweep.ts</code><br>handled marks, queue rows</div><div class="box"><code>send.ts</code><br>gathers per person, 5 min</div><div class="box"><code>email.ts</code><br>words from <code>describe()</code></div></div></div>
+<div class="wall"><div class="front"><b><code>lib/notifications/index.ts</code></b><br><code>runSweep</code> · <code>preferences</code> · <code>savePreferences</code> · <code>registerPhone</code> · <code>forgetPhone</code></div><div class="inside"><div class="box"><code>events.ts</code><br>81 actions → a switch or never</div><div class="box"><code>recipients.ts</code><br>joined, not removed, not the actor, has a phone</div><div class="box"><code>prefs.ts</code> · <code>devices.ts</code><br>newest row per member; phones</div><div class="box"><code>sweep.ts</code><br>handled marks, queue rows</div><div class="box"><code>send.ts</code><br>one push per person per sweep</div><div class="box"><code>apns.ts</code><br>words from <code>describe()</code></div></div></div>
 <div class="arr">→</div>
-<div class="col"><div class="box"><code>createMailer()</code> → SMTP</div><div class="box k">APNs push<br><span class="m">stage 2, only with <code>APNS_*</code> keys</span></div><div class="box" style="background:var(--muted);box-shadow:none">Called by: <code>instrumentation.ts</code> (every 60 s), Settings → Notifications, <code>/notifications/off/…</code></div></div></div>
+<div class="col"><div class="box">APNs, with this server's <code>APNS_*</code> key<br><span class="m">Question 2 A</span></div><div class="box k">A relay run by the owner, words encrypted for the phone<br><span class="m">Question 2 B, later</span></div><div class="box" style="background:var(--muted);box-shadow:none">Called by: <code>instrumentation.ts</code> (every 60 s), <code>/api/v1/notifications/preferences</code>, <code>/api/v1/push-devices</code>, and revoking a device token</div></div></div>
 </section>
 </div></body></html>
