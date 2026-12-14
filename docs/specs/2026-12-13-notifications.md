@@ -2,10 +2,17 @@
 
 ## Status
 
-**Open, 2026-12-13.** Five questions wait for the owner. Nothing is built.
+**Open, 2026-12-13.** Four questions wait for the owner. Nothing is built.
 
 Decisions:
 
+- **Question 1, 2026-12-13: features call `notify` explicitly.** "I think
+  calling notify explicitly is better." "Yes, use notify". This went against
+  the recommendation (read the audit log). Each feature calls
+  `notify(tx, householdId, event)` in the transaction that makes the change,
+  the way it calls the Inbox's `post`. It is lighter: no scan of the audit
+  log, no handled marks, no late-commit problem, and no map of all 81 audit
+  actions. A forgotten call is guarded by a match test against the audit log.
 - **Question 2, 2026-12-13: each server pushes with its own Apple key.**
   "Server's Apple key". As recommended. The server sends pushes to Apple
   itself, signed with the key in `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`
@@ -14,7 +21,6 @@ Decisions:
   account. A server without the keys sends nothing, and the app says "This
   server can't send notifications". There is no relay and the app does not
   check for itself in the background.
-
 - **2026-12-13: push notifications on the phone app only. No email.** "I
   don't think we should send emails. These should only be push notifications
   on the mobile app." This went against the earlier recommendation (email in
@@ -25,8 +31,7 @@ Decisions:
   get pushed if the app is installed and the notification settings are
   enabled." A person gets a notification only if the Clementine app is
   installed and signed in on their phone, they turned the switch on, and iOS
-  allows Clementine's notifications. This is what sections 1 and 3 already
-  say. How the push gets to the phone is Question 2, decided above.
+  allows Clementine's notifications.
 - **2026-12-13: no "What my agents do" switch.** "I don't think we need a
   notification for 'what my agents do'." An agent can only add, edit and
   void expenses (`add_expense`, `edit_expense`, `void_expense` in
@@ -49,8 +54,9 @@ Decided by the owner while the Inbox was specced
 
 One hard rule, not open to a question:
 
-- **Never anything about an income.** Incomes are private. No `income.*`
-  entry is ever a notification, for anyone, and a test enforces it.
+- **Never anything about an income.** Incomes are private. There is no
+  income event kind, `incomes.ts` may not import the module, and a test
+  enforces both.
 
 Boards: `docs/design/2026-12-13-notifications.html`.
 
@@ -78,32 +84,32 @@ What exists that this builds on:
 
 | Piece | Where | What it gives us |
 | --- | --- | --- |
-| The audit log | `src/lib/audit.ts`, table `audit_log` | Every change writes one entry in the same transaction (`writeAudit`). `AUDIT_ACTIONS` is the closed list of 81 actions. |
-| Activity | `src/lib/activity.ts` | `describe()` turns an entry into a sentence ("Sam's agent added Groceries"). `PRIVATE_TO_ACTOR` and `OWNER_ONLY` say which entries other people must not see. |
+| The audit log | `src/lib/audit.ts`, table `audit_log` | Every change writes one entry in the same transaction (`writeAudit`). Notifications do not read it; the match test does. |
+| Activity | `src/lib/activity.ts` | `describe()` turns an entry into a sentence ("Sam's agent added Groceries"). The push uses the same wording. `PRIVATE_TO_ACTOR` and `OWNER_ONLY` say which changes other people must not see. |
+| The Inbox's pattern | `docs/specs/2026-12-13-inbox.md` | Features call `post(tx, …)` inside the transaction that changes the thing. `notify` works the same way. |
 | The daily job | `src/lib/daily-job.ts`, started in `src/instrumentation.ts` | A timer inside the server (first run after 10 s, then hourly). |
 | Device tokens | `src/lib/api-tokens.ts`, Settings → Agents → Devices | The phone signs in with a server address and an `abk_` token. A token belongs to one member row, so **one phone sign-in is one group**. |
 | Sealed secrets | `src/lib/secret-box.ts`, `ABACUS_ENCRYPTION_KEY` | How bank access tokens are stored. |
 | The phone | `apps/ios`, bundle id `app.abacus.ios` | Two tabs, Balance and Expenses. It has no push code, no push entitlement, no notification permission, and no development team set in the project. |
 
-What the audit entries already say, for the events on offer:
+Where the changes on offer happen today, each next to the `writeAudit` call
+that records it:
 
-| Event | Audit entry | How to tell it apart |
+| Change | File and function | Audit action written there |
 | --- | --- | --- |
-| A new expense, by a person | `expense.posted` (or `expense.unassigned`) | `detail.source` is `manual`, no `detail.supersedesId` |
-| A recurring cost posting | `expense.posted` | `detail.source` is `template`, actor `system` |
-| A card purchase the sync shared | `expense.posted` | `detail.source` is `bank`, actor `system` |
-| A card payment shared | `expense.posted` | `detail.source` is `card_payment` |
-| A waiting bill getting its amount | `expense.amount_entered` | the bill starts to count now |
-| A failed split fixed | `expense.fixed` | the expense starts to count now |
-| An edit | `expense.posted` | `detail.supersedesId` is set |
-| A void | `expense.voided` | |
-| A payment between two people | `settlement.recorded`, `.edited`, `.voided` | the settlement row names `fromMemberId` and `toMemberId` |
-| A business repaying a member | `reimbursement.recorded`, `.voided` | the row names `memberId` |
-| Anything done by an agent | any of the above | `actor_token_id` is set |
-| A CSV import | one `expense.posted` per row (`source: import`) plus one `import.applied` | |
+| A recurring cost posting | `expenses.ts`, `postDue` (~line 290) | `expense.posted` / `expense.unassigned`, `source: template` |
+| A new expense, or an edit | `expenses.ts`, `createExpense` (~line 398) | `expense.posted` / `expense.unassigned`; an edit has `supersedesId` |
+| A waiting bill getting its amount, or a failed split fixed | `expenses.ts`, `settle` (~line 579) | `expense.amount_entered`, `expense.fixed` |
+| A void | `expenses.ts`, `voidExpense` (~line 686) | `expense.voided` |
+| A shared card payment taken back | `card-payments.ts`, `setStillShared` (~line 95) | `expense.voided` |
+| A payment recorded, undone, edited | `balance.ts` (~lines 145, 172, 221) | `settlement.recorded`, `.voided`, `.edited` |
+| A business repaying a member | `owed-back.ts` (~lines 129, 157) | `reimbursement.recorded`, `.voided` |
+| A CSV import | `transfer.ts` (~line 341) | `import.applied` |
 
-Entries hold ids, not amounts. Like Activity, notifications look the amount
-and description up from the expense row.
+The bank sync (`bank.ts`) and card payments add expenses through
+`createExpense` and fill bills through `enterAmount` (which calls `settle`),
+so they need no call of their own. Agents reach the same functions through
+MCP.
 
 ## What changes
 
@@ -114,9 +120,9 @@ because a person has one member row in each group they are in.
 
 | Switch | What it covers | Who can hear it |
 | --- | --- | --- |
-| **New expenses** | A new expense from any source: typed in, a recurring cost posting, a card purchase the sync shared, a card payment shared, an agent's add. Also a waiting bill getting its amount and a failed split being fixed, because that is when the charge starts to count. | Everyone in the group |
+| **New expenses** | A new expense from any source: typed in, a recurring cost posting, a card purchase the sync shared, a card payment shared, an agent's add, an import. Also a waiting bill getting its amount and a failed split being fixed, because that is when the charge starts to count. | Everyone in the group |
 | **Edits** | An expense saved with changes (an edit writes a new version, so a save that changes nothing sends nothing). | Everyone in the group |
-| **Removed expenses** | A void. | Everyone in the group |
+| **Removed expenses** | A void, including a shared card payment taken back. | Everyone in the group |
 | **Payments to or from me** | A payment recorded, edited or undone where you are the payer or the payee, and a business repaying you. | Only the two people in it |
 
 An agent's change answers to the same switch as a person's, and the
@@ -134,40 +140,73 @@ notification says "Sam's agent added…".
 
 **What is never a notification:**
 
-- **Incomes.** No `income.*` action, ever (hard rule).
-- **What another member must not see.** Every action in `PRIVATE_TO_ACTOR`
-  and `OWNER_ONLY` in `activity.ts`.
-- **Inbox tasks.** `expense.needs_amount` and `bank_connection.needs_relink`
-  are Inbox tasks. Telling someone about them twice is the creep the Inbox
-  spec warns about.
+- **Incomes.** There is no income kind, and `incomes.ts` cannot import the
+  module (hard rule).
+- **What another member must not see.** Nothing in `PRIVATE_TO_ACTOR` or
+  `OWNER_ONLY` in `activity.ts` gets a kind: sorting your own card
+  transactions, card payments before they are shared, sign-ins that matched
+  nobody.
+- **Inbox tasks.** A bill waiting for its amount and a broken bank login are
+  Inbox tasks. Telling someone about them twice is the creep the Inbox spec
+  warns about.
 - **Group housekeeping**, for now: people, rules, categories, accounts,
   tokens. See "Later".
-- **The old proposal actions** (`change_set.*`, `expense.proposed`,
-  `expense.*_rejected`, and the rest). Nothing writes them now.
 
-### 2. Where events come from: the audit log
+### 2. Features call `notify`
 
-Every change already writes an audit entry in its own transaction. So
-notifications read the log; no feature calls anything new (Question 1).
+Each place in the "Today" table calls `notify` right next to its
+`writeAudit`, with the same transaction:
 
-A sweep runs every minute inside the server, next to the daily job:
+```ts
+await writeAudit(tx, { householdId, actor, action: "expense.posted", entity: { type: "expense", id: row.id }, detail });
+await notify(tx, householdId, { kind: "expense_added", expenseId: row.id, by: actor });
+```
 
-1. Read audit entries from the last 24 hours that it has not handled yet.
-2. Skip every action that is not on the notifications list (most of them).
-3. For each one left, work out who could hear it (the table above), drop the
-   people whose switch is off or who have no phone for that group, and queue
-   one row per person.
-4. Mark the entry handled, whether or not anyone was queued.
-5. Send what is queued (section 4).
+`notify` writes one `notification_event` row and returns. It does not look
+up who will hear it, read preferences or call Apple; that would slow every
+expense save, and a call to Apple cannot be undone if the transaction rolls
+back. If the change rolls back, the event goes with it. If it commits, the
+event is there for the sender.
 
-Why "not handled yet" and not "everything after the last id": an audit id is
-handed out when the row is inserted, but the row is only visible when its
-transaction commits. A long transaction, like a CSV import, can commit after
-a later id has already been read. A plain "after the last id" cursor would
-skip it for good. Keeping a handled mark per entry, and looking back 24
-hours, cannot skip one.
+The calls, 11 in 5 files:
 
-### 3. The phone
+| File | Where | Kind |
+| --- | --- | --- |
+| `expenses.ts` | `postDue`, the posted insert (not the waiting-bill insert, which is an Inbox task) | `expense_added` |
+| `expenses.ts` | `createExpense` | `expense_added`, or `expense_edited` when it replaces a version. **None when the event is an import row.** |
+| `expenses.ts` | `settle` | `expense_added` (the charge starts to count) |
+| `expenses.ts` | `voidExpense` | `expense_removed` |
+| `card-payments.ts` | `setStillShared`, the void | `expense_removed` |
+| `balance.ts` | record, edit, undo a settlement | `payment` with `change: "recorded" \| "edited" \| "undone"` |
+| `owed-back.ts` | record, undo a repayment | `payment` |
+| `transfer.ts` | after the import is applied | `import` with the count |
+
+**The match test** guards a forgotten call. The audit log already records
+every change. After a mixed run through all of the paths above, the test
+compares, one for one, the audit entries that should notify (`expense.posted`
+not from an import, `expense.unassigned`, `expense.amount_entered`,
+`expense.fixed`, `expense.voided`, `settlement.*`, `reimbursement.*`,
+`import.applied`) with the `notification_event` rows. A path that writes the
+audit entry but forgets `notify` fails it. The audit log is read only by the
+test, never by the module.
+
+### 3. Sending
+
+A sender runs every minute inside the server, next to the daily job:
+
+1. Take the events not yet sent, oldest first, `FOR UPDATE SKIP LOCKED`, so
+   two servers never take the same one.
+2. For each event, work out who could hear it (the table in section 1), and
+   drop the people whose switch is off or who have no phone for that group.
+3. Gather by person and group: one push each, counting what is there
+   (Question 3).
+4. Send to Apple, write one `notification_push` row per push, and mark the
+   events sent.
+
+The words are worked out at send time, from the rows as they are then. An
+expense added and then removed within the same minute is said as both.
+
+### 4. The phone
 
 Today the app has no push code. It needs:
 
@@ -186,6 +225,8 @@ Today the app has no push code. It needs:
   `GET` and `PUT /api/v1/notifications/preferences`. It says at the top:
   "Only you see these. They are for Home." Where else the switches appear is
   Question 6.
+- **"This server can't send notifications"** in place of the switches when
+  the server has no Apple key. The preferences route says whether it can.
 - **Opening the right place on a tap.** A notification about an expense
   opens the Expenses tab. A payment opens Balance. The app has no screen for
   one expense yet, so the tap does not go further.
@@ -195,11 +236,11 @@ second group, a person signs that phone in to it, which the app does not
 support today (one server address and one token per install). That is in
 "Later".
 
-### 4. Sending the push
+### 5. The push
 
-**One push per person per group per sweep** (Question 3). The sweep runs
-every minute. If one change is queued for Alex in Home, Alex gets its
-sentence. If several are queued, Alex gets one push that counts them.
+**One push per person per group per minute** (Question 3). If one change is
+waiting for Alex in Home, Alex gets its sentence. If several are, Alex gets
+one push that counts them.
 
 One change:
 
@@ -213,24 +254,24 @@ Several:
 
 Rules for the words:
 
-- Sentences come from `describe()` in `activity.ts`, so the push and the
-  Activity page say the same thing. Amounts are formatted with
-  `@abacus/core/money`.
+- They follow the wording of `describe()` in `activity.ts`, so the push and
+  the Activity page say the same thing. The module has its own sentences
+  for its five kinds, because it has events, not audit entries. Amounts are
+  formatted with `@abacus/core/money`.
 - **What the push shows** is Question 4. A push is read on the lock screen,
   where anyone holding the phone can see it.
-- **A CSV import is one line**: "Sam imported 40 expenses", from
-  `import.applied`. Its per-row `expense.posted` entries are skipped.
+- **An import is one line**: "Sam imported 40 expenses".
 - Every push carries the group's id as its `thread-id`, so iOS stacks a
   group's notifications together.
 
-**How the push reaches Apple** (Question 2): the server sends HTTP/2
-requests to APNs itself, with a JWT signed by its own `.p8` key, and
-`APNS_TOPIC` (the app's bundle id, `app.abacus.ios` on the hosted server) as
-the topic. The key is read once at start and never logged. If
-APNs answers that a device token is no longer valid (status 410), the device
-row is marked gone and nothing is sent to it again.
+**How it reaches Apple** (Question 2): the server sends HTTP/2 requests to
+APNs itself, with a JWT signed by its own `.p8` key, and `APNS_TOPIC` (the
+app's bundle id, `app.abacus.ios` on the hosted server) as the topic. The key
+is read once at start and never logged. If APNs answers that a device token
+is no longer valid (status 410), the device row is marked gone and nothing is
+sent to it again.
 
-### 5. Turning it off
+### 6. Turning it off
 
 - In the app, on the Notifications screen.
 - In iOS Settings → Clementine → Notifications. The server cannot see this.
@@ -239,7 +280,7 @@ row is marked gone and nothing is sent to it again.
 - Revoking the phone's device token in Settings → Agents → Devices removes
   its registration in the same transaction.
 
-### 6. The module
+### 7. The module
 
 Notifications are one folder that the rest of the app reaches only through
 its front file, as the Inbox is:
@@ -247,12 +288,11 @@ its front file, as the Inbox is:
 ```
 apps/web/src/lib/notifications/
   index.ts          ← the only file other code imports
-  events.ts         every audit action, and which switch it answers to, or "never"
-  recipients.ts     who could hear an entry: joined, not removed, not the actor, has a phone
+  events.ts         the notification_event table
+  recipients.ts     who could hear an event: joined, not removed, not the actor, has a phone
   prefs.ts          the preference rows
   devices.ts        registered phones
-  sweep.ts          reads the log, queues rows, marks entries handled
-  send.ts           gathers a person's rows into one push
+  send.ts           takes events, gathers per person, one push each
   apns.ts           the words of the push, and the call to Apple
   notifications.test.ts
 apps/web/src/app/api/v1/notifications/preferences/route.ts
@@ -264,56 +304,89 @@ The whole public API:
 ```ts
 // apps/web/src/lib/notifications/index.ts
 
-export type Switch = "new_expense" | "expense_edited" | "expense_removed" | "payment";
-export type Preferences = { on: Record<Switch, boolean>; phones: number };
+// A closed list, in this file, so a reviewer sees every kind in one place.
+export type NotifyEvent =
+  | { kind: "expense_added"; expenseId: string; by: Actor }
+  | { kind: "expense_edited"; expenseId: string; replaces: string; by: Actor }
+  | { kind: "expense_removed"; expenseId: string; by: Actor }
+  | { kind: "payment"; settlementId?: string; reimbursementId?: string; change: "recorded" | "edited" | "undone"; by: Actor }
+  | { kind: "import"; batchId: string; count: number; by: Actor };
+// `Actor` is audit.ts's: a member (with the agent token, if any) or the system.
+
+// Called by features, inside the transaction that makes the change.
+notify(tx, householdId, event): Promise<void>
 
 // The phone's routes (and a web page, if Question 6 goes that way).
-preferences(db, me): Promise<Preferences>
+preferences(db, me): Promise<{ on: Record<Switch, boolean>; phones: number; canPush: boolean }>
 savePreferences(db, me, next): Promise<void>        // writes nothing if nothing changed
 
 // The phone's routes. `via` is the device token the phone signed in with.
-registerPhone(db, me, via, apnsToken): Promise<void>
-forgetPhone(db, me, via): Promise<void>             // also called when the device token is revoked
+registerPhone(db, me, via, apnsToken, environment): Promise<void>
+forgetPhone(tx, me, via): Promise<void>             // also called when the device token is revoked
 
 // instrumentation.ts, every minute.
-runSweep(db, now, deps: { push: Pusher }): Promise<SweepSummary>
+sendPending(db, now, deps: { push: Pusher }): Promise<SendSummary>
 ```
 
-Five functions. Features call none of them, except that revoking a device
-token calls `forgetPhone` inside its transaction. A feature that changes
-something already writes an audit entry; that is how notifications hear of
-it.
+Six functions. Features call one, `notify`. The caller says what happened
+and who did it. The module decides who hears it, whether their switch is on,
+the words, gathering, and the call to Apple.
 
-**Every audit action has an answer.** `events.ts` maps each of the 81
-`AUDIT_ACTIONS` to a switch or to `"never"`. A test fails when an action is
-missing, the same way `activity.test.ts` fails when an action has no
-sentence. So adding an audit action forces a decision about notifications in
-the same change.
+Adding a kind means adding it to `NotifyEvent` in `index.ts`, with a switch it
+answers to. That keeps every kind in one place, so a reviewer can refuse one
+that would leak something private.
 
 **Keeping the boundary:** a test in `notifications.test.ts` reads every file
-under `src` and fails if one outside `lib/notifications` and the two route
-folders above imports anything but `lib/notifications/index`. The repo has no
-linter, so a test is the enforcement.
+under `src` and fails if:
+
+- a file outside `lib/notifications` and the two route folders imports
+  anything but `lib/notifications/index`, or
+- `incomes.ts` imports `lib/notifications` at all.
+
+The repo has no linter, so a test is the enforcement.
 
 **A stand-in for Apple.** `Pusher` is a function, like `Mailer` in
 `mail.ts`. Tests and `pnpm check:live` use one that keeps what it was given,
 the way `testing/fake-plaid.ts` stands in for Plaid. Tests never call Apple.
 
-### 7. Running the sweep
+### 8. Running the sender
 
 `src/instrumentation.ts` starts a second timer with the existing
 `scheduleDailyJob` helper: first run after 10 s, then every 60 s. It starts
-only when the server can push (Question 2), and `ABACUS_NOTIFICATIONS=0`
-turns it off, like `ABACUS_DAILY_JOB=0`. Two servers running the sweep at
-once is safe: the handled mark and the queue rows are unique, and a row is
-claimed `FOR UPDATE SKIP LOCKED` before it is sent.
+only when the server has an Apple key, and `ABACUS_NOTIFICATIONS=0` turns it
+off, like `ABACUS_DAILY_JOB=0`. With no key, `notify` still writes events,
+and the daily job deletes them after 30 days.
 
-Pages and API routes do not run the sweep. A server that sleeps when idle
+Pages and API routes do not run the sender. A server that sleeps when idle
 sends its pushes when it wakes.
 
 ## Data
 
 ```
+notification_event                one row per notify call
+  id              uuid
+  household_id    uuid
+  kind            text
+  entity_id       text            the expense, settlement, reimbursement or import batch
+  replaces_id     text null       for an edit, the version it replaced
+  detail          jsonb           { change } for a payment, { count } for an import
+  actor_kind      text            as audit_log
+  actor_member_id uuid null
+  actor_token_id  uuid null
+  created_at      timestamptz
+  sent_at         timestamptz null
+
+notification_push                 one row per push sent or tried
+  id              uuid
+  household_id    uuid
+  member_id       uuid
+  device_id       uuid
+  event_ids       uuid[]
+  sent_at         timestamptz null
+  failed_at       timestamptz null
+  attempts        integer
+  last_error      text null
+
 notification_preference           one row per save; the newest per member counts
   id              uuid
   household_id    uuid
@@ -335,25 +408,11 @@ push_device                       one row per phone sign-in that allowed notific
   created_at      timestamptz
   gone_at         timestamptz null   set on sign-out, token revoked, or APNs 410
   unique (api_token_id) where gone_at is null
-
-notification_handled              which audit entries the sweep has read
-  audit_id        bigint primary key
-  handled_at      timestamptz
-
-notification_queue                one row per person per entry
-  id              uuid
-  household_id    uuid
-  member_id       uuid
-  audit_id        bigint
-  switch          text
-  queued_at       timestamptz
-  sent_at         timestamptz null
-  failed_at       timestamptz null
-  attempts        integer
-  last_error      text null
-  unique (audit_id, member_id)
 ```
 
+- **Events are a queue, not history.** The audit log is the history.
+  `sent_at` is set once, in place. `notify` writes no audit entry; the
+  change already wrote one.
 - **Preferences follow the history rule.** A save writes a new row whose
   `supersedes_id` points at the old one, and an audit entry
   `notification.preferences_changed`. That action goes in `AUDIT_ACTIONS`,
@@ -361,68 +420,69 @@ notification_queue                one row per person per entry
   with no row has every switch off.
 - **A phone is registered once per sign-in.** A new APNs token for the same
   sign-in marks the old row gone and adds a new one. Registering and
-  forgetting a phone write audit entries `push_device.registered` and
+  forgetting write audit entries `push_device.registered` and
   `push_device.removed`, also private to the actor.
 - **The APNs token is sealed**, like bank access tokens, and never logged.
-  It is not a password, but it lets anyone holding the server's Apple key
-  reach that phone.
-- **The queue is a queue, not history.** `sent_at`, `failed_at` and
-  `attempts` change in place, as `bank_connection.status` does. Sending
-  writes no audit entry.
-- **Retries:** a failed send is tried again on the next three sweeps, then
-  marked failed, and the server log says why. It is never sent twice once
-  `sent_at` is set.
-- **Clearing old rows:** handled marks and sent queue rows older than 30
-  days are deleted by the daily job. They hold ids only.
-- **Deploy:** the migration marks every audit entry that exists as handled,
-  so turning the feature on does not send a day of old changes. No row data
-  changes, so no `db:counts` step. The hosted server needs `APNS_KEY`,
-  `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_TOPIC` set. `.env.selfhost.example`
-  lists them, blank, and `docs/self-hosting.md` gets a short section: what
-  they are, that they need your own Apple Developer account and your own
-  build of the app, and that without them notifications are off.
+- **Retries:** a push that fails is tried again on the next three minutes,
+  then marked failed, and the server log says why. Nothing is sent twice
+  once `sent_at` is set.
+- **Clearing old rows:** sent events and push rows older than 30 days are
+  deleted by the daily job. They hold ids only.
+- **Deploy:** a plain migration adding four tables. There is no backlog:
+  events exist only from the first `notify`. No row data changes, so no
+  `db:counts` step. The hosted server needs `APNS_KEY`, `APNS_KEY_ID`,
+  `APNS_TEAM_ID` and `APNS_TOPIC` set. `.env.selfhost.example` lists them,
+  blank, and `docs/self-hosting.md` gets a short section: what they are,
+  that they need your own Apple Developer account and your own build of the
+  app, and that without them notifications are off.
 
 ## API, phone, agent
 
-- `GET` and `PUT /api/v1/notifications/preferences`: the four switches and
-  how many phones are registered for this member.
+- `GET` and `PUT /api/v1/notifications/preferences`: the four switches, how
+  many phones are registered for this member, and whether this server can
+  push.
 - `POST /api/v1/push-devices` with `{ apnsToken, environment }` registers the
   phone signed in with this device token. `DELETE /api/v1/push-devices`
   forgets it.
 - Each goes in `openapi.ts` and `Models.swift` in the same change.
-- **Agents get no tool.** MCP tokens cannot call `/api/v1`, and an agent
-  should not change what a person is told.
+- **Agents get no tool.** MCP tokens cannot call `/api/v1` (each token kind
+  looks only for its own prefix), and an agent should not change what a
+  person is told.
 
 ## Tests
 
 Written first, against PGlite:
 
-- **Every action has an answer:** each of `AUDIT_ACTIONS` is in `events.ts`.
-- **Incomes never notify:** every `income.*` action maps to `never`. Then an
-  end-to-end run: with every switch on and a phone registered for Alex and
-  Sam, Sam records, changes and removes an income and changes its share
-  mode; the stand-in pusher gets nothing.
-- **Private entries never notify:** each action in `PRIVATE_TO_ACTOR` and
-  `OWNER_ONLY` maps to `never`.
-- Each switch: doing the thing sends exactly one push to a member with the
-  switch on and a phone, and none with it off, or with no phone.
+- **The match test** (section 2): after a mixed run through `postDue`,
+  `createExpense` (by hand, by an agent, from the bank sync, from a card
+  payment, as an edit), `enterAmount`, `fixUnassigned`, `voidExpense`,
+  `setStillShared`, the three settlement paths, the two repayment paths and
+  an import, the notifying audit entries and the `notification_event` rows
+  match one for one.
+- **Incomes never notify:** with every switch on and a phone registered for
+  Alex and Sam, Sam records, changes and removes an income and changes its
+  share mode; no event is written and the stand-in pusher gets nothing.
+- **The boundary test** (section 7), including `incomes.ts`.
+- **A rollback leaves nothing:** a change whose transaction fails writes no
+  event.
+- Each switch: an event sends exactly one push to a member with the switch
+  on and a phone, and none with it off, or with no phone.
 - A recurring cost posting on the default split pushes to Alex and Sam if
   they turned on new expenses, and adds nothing to the Inbox.
+- A waiting bill posting writes no event; entering its amount writes one.
 - The actor hears nothing about their own change.
 - An agent's change answers to the same switch and says "Sam's agent".
 - A payment from Sam to Alex, recorded by Sam, reaches Alex and nobody else
   in a three-person group.
 - An invited person who has not accepted, and a removed member, get
   nothing.
-- **The long transaction:** an entry inserted with a lower id and committed
-  after the sweep has read a higher one is still sent on the next sweep.
-- Running the sweep twice sends nothing twice.
-- Three changes in one sweep make one push that counts them.
-- An import of 40 rows makes one line.
+- An import of 40 rows writes one event, not 40.
+- Running the sender twice sends nothing twice. Two senders at once send
+  each event once.
+- Three events in one minute make one push that counts them.
 - An APNs 410 marks the phone gone. Revoking the device token marks it gone
   in the same transaction. Signing out does too.
 - A save that changes nothing writes no preference row and no audit entry.
-- The boundary test from section 6.
 - `openapi.test.ts` covers the three new routes.
 - There is no Playwright story: the web app does not change unless Question
   6 adds a page. The phone's side is checked by hand on a real device, since
@@ -430,80 +490,49 @@ Written first, against PGlite:
 
 ## Questions
 
-### 1. Where should events come from?
+### 1. Decided 2026-12-13: features call `notify` (B)
 
-Notifications need to hear about new expenses, edits, voids and payments.
-Those changes happen in at least seven files: `expenses.ts` (adds, edits,
-voids, recurring costs), `bank.ts` and `card-payments.ts` (purchases the
-sync shares), `transfer.ts` (imports), `balance.ts` (payments) and
-`owed-back.ts` (repayments). Every one of them already calls `writeAudit` in
-the same transaction.
+See Status. This went against the recommendation. ~~Where should events
+come from?~~
 
-- **A, read the audit log (recommended).** The sweep reads new entries and
-  decides. No feature changes. A new feature that writes audit entries is
-  covered by the "every action has an answer" test. *Cost:* notifications
-  depend on what audit entries say. If an entry is missing a field the push
-  needs, the fix is in that entry. The sweep has to handle late commits
-  (section 2). A push goes out up to a minute after the change.
-- **B, features call `notify(tx, event)`**, the way they call the Inbox's
-  `post`. *Cost:* a new call in each of the seven files, and in every future
-  one. Forgetting it fails silently: nobody is told, and no test notices
-  unless someone wrote one for that path.
+- **A, read the audit log (was recommended).** A sweep reads new audit
+  entries every minute and decides. No feature changes. *Cost:* a table of
+  handled marks, a 24-hour look-back, care for a long transaction that
+  commits after a later entry was read, and a map of all 81 audit actions.
+- **B, features call `notify(tx, event)` (chosen).** *Cost:* 11 calls in 5
+  files, and one in every future place that should notify. A forgotten call
+  fails silently, except for the paths the match test runs.
 
 ### 2. Decided 2026-12-13: each server holds its own Apple key (A)
 
-See Status. ~~How does a self-hosted server push to the app?~~
+See Status. ~~How does a self-hosted server push to the app?~~ Apple lets a
+server push to an app only with a `.p8` key from the Apple Developer team
+that publishes that app.
 
-This is the biggest cost of push-only. Apple lets a server push to an app
-only with a `.p8` key from the Apple Developer team that publishes that
-app. Whoever publishes Clementine on the App Store holds that key. A
-self-hosted server does not.
-
-- **A, each server holds its own Apple key (recommended for stage 1).** Three
-  new settings: `APNS_KEY` (the `.p8`, sealed or as a file), `APNS_KEY_ID`,
-  `APNS_TEAM_ID`. The hosted server has the owner's key, so everyone on it
-  gets notifications. A self-hoster gets them only by building the iOS app
-  themselves, under their own Apple Developer account ($99 a year), with
-  their own bundle id (`APNS_TOPIC`). Without the keys, the server pushes
-  nothing and the app's Notifications screen says "This server can't send
-  notifications". This is how bank connections work today: hidden without
-  Plaid keys. *Cost:* most self-hosters, using the App Store app with their
-  own server, get no notifications at all.
-- **B, a push relay run by the owner.** Self-hosted servers send each push to
-  a small service the owner runs, which holds the Apple key and forwards it.
-  To keep the relay from reading anything, the phone makes a key pair when it
-  registers and gives its server the public half. The server encrypts the
-  words; the relay sees only the device token and an encrypted blob; a
-  Notification Service Extension in the app decrypts it before it is shown.
-  Mastodon and Home Assistant apps work this way. *Cost:* the owner runs a
-  service forever, with its uptime and abuse limits. Every self-hosted
-  server depends on it. The relay still sees which phones get pushes, and
-  when. Building it is about as much work as the rest of this spec.
-- **C, the hosted server only.** No `APNS_*` settings documented for
-  self-hosters; notifications are a hosted feature. *Cost:* a feature that
-  self-hosting cannot have, in an app whose pitch includes self-hosting.
-
-- **D, the app checks for itself, with no Apple key.** Nothing is pushed
-  from outside. iOS wakes the app in the background now and then
-  (`BGAppRefreshTask`). The app asks its server what is queued for it
-  (`GET /api/v1/notifications/pending`) and shows each one as a local
-  notification. The queue and the sweep stay the same; only the last step
-  changes. It works on every self-hosted server with no setup. *Cost:* iOS,
-  not the app, decides when it wakes. That is often hours apart and depends
-  on how much the person uses the app. It stops entirely if they swipe the
-  app away in the app switcher, until they open it again. "Sam paid you" may
-  arrive in the evening, or not until the app is opened.
-
-A now and B later are compatible: B adds a second `Pusher`. D can sit beside
-A as the fallback for a server with no Apple key.
+- **A, each server holds its own Apple key (chosen).** The hosted server has
+  the owner's key. A self-hoster gets notifications only by building the iOS
+  app themselves under their own Apple Developer account ($99 a year).
+  *Cost:* most self-hosters, using the App Store app with their own server,
+  get no notifications.
+- **B, a push relay run by the owner,** with the words encrypted for the
+  phone. *Cost:* the owner runs a service forever, and every self-hosted
+  server depends on it.
+- **C, the hosted server only.** *Cost:* a feature that self-hosting cannot
+  have.
+- **D, the app checks for itself** with `BGAppRefreshTask` and shows local
+  notifications. *Cost:* iOS decides when the app wakes, often hours apart,
+  and never after the app is swiped away.
 
 ### 3. When should a push be sent?
 
-- **A, once per sweep: one push per person per group, counting what is
-  queued (recommended).** A bank sync that shares six card purchases makes
+- **A, once a minute: one push per person per group, counting what is
+  waiting (recommended).** A bank sync that shares six card purchases makes
   one push. *Cost:* up to a minute late. A summary push names fewer details.
-- **B, one push per change, right away.** iOS stacks them by group. *Cost:*
-  six card purchases buzz the phone six times. People turn it off.
+- **B, one push per change, as soon as it commits.** `notify` would also
+  call `pg_notify`, which Postgres delivers only on commit, and a listener
+  would send at once. *Cost:* six card purchases buzz the phone six times. A
+  listener needs a connection held open, which a pooled or serverless
+  database may not allow, so the timer stays as a backstop.
 - **C, a short window, like 5 minutes.** *Cost:* "Sam paid you" is 5 minutes
   late, and the summary is longer.
 
@@ -534,7 +563,7 @@ work is never reported to you.
   through the normal switches: with "New expenses" on, your agent's add
   reaches you as "Your agent added Groceries…". *Cost:* an agent logging
   receipts all day sends pushes about work you asked for. Question 3's one
-  push per sweep softens it.
+  push a minute softens it.
 - **B, your agent counts as you.** Other people hear "Alex's agent added…";
   you don't. *Cost:* something done for you that you did not watch is never
   reported to you. You'd see it only in Activity or the Ledger.
@@ -556,37 +585,48 @@ The ask says "in Settings". The pushes only reach the phone.
 
 ## Later
 
+- **Send at once** with `pg_notify` and a listener, if Question 3 goes to A
+  and a minute turns out too slow. The timer stays as a backstop.
 - **A push relay** for self-hosted servers using the App Store app
   (Question 2, B). Not chosen now. It would add a second `Pusher`.
 - **One phone, several groups.** Today one install signs in to one group.
   Hearing about two groups needs the app to hold several sign-ins.
 - **A screen for one expense** in the app, so a tap opens it.
-- **Group housekeeping switches:** a split rule changed, someone joined or
-  left. Each is a row in `events.ts` and a switch.
+- **Group housekeeping kinds:** a split rule changed, someone joined or
+  left. Each is a kind in `NotifyEvent`, a switch, and a `notify` call.
 - **Android or browser push.** Not asked for.
 
 ## What could go wrong
 
-- **An income leaks.** The worst failure. Guarded three ways: `income.*`
-  maps to `never` with a test; an end-to-end test with every switch on
-  shows nothing sent; and the words come from `describe()`, which never
-  shows an income amount. A new action mapped to a switch by mistake would
-  get past the first two. Review of `events.ts` is the last guard.
+- **An income leaks.** The worst failure. Guarded three ways: there is no
+  income kind; `incomes.ts` cannot import the module; and an end-to-end test
+  with every switch on shows nothing written. A new kind that carries an
+  income amount would get past all three. Review of `NotifyEvent` is the
+  last guard.
+- **A forgotten `notify`.** A new path that adds or removes expenses without
+  going through `createExpense` or `voidExpense`, and writes its own audit
+  entry without calling `notify`, tells nobody. The match test catches it
+  for the paths it runs, not for a path no test covers. This is the cost of
+  Question 1.
+- **A `notify` with the wrong handle.** If `notify` ran outside the change's
+  transaction, a rollback would leave a push for something that never
+  happened. It takes the transaction, as the Inbox's `post` does, and the
+  rollback test checks it.
 - **A push to someone who never joined.** A member row exists before the
   invited person accepts. They cannot have a device token, so they cannot
   have a phone registered, and the recipients check tests for it anyway.
 - **Most people get nothing.** Push-only means no notifications for anyone
   without the iOS app, on a self-hosted server without Apple keys, or who
   said no to the permission prompt. Nothing tells the other members that.
-- **The sweep stops.** If the timer dies, nobody is told and nothing on
-  screen shows it. The ops report (`ops-report.ts`) could count queue rows
-  older than an hour; that is not in this spec.
+- **The sender stops.** If the timer dies, nobody is told and nothing on
+  screen shows it. The ops report (`ops-report.ts`) could count events older
+  than an hour; that is not in this spec.
 - **The Apple key expires or is revoked.** Every push fails with 403. The
   server log says so; nothing on screen does.
 - **Amounts on a locked phone.** Question 4.
-- **An audit entry changes shape.** Notifications read entries written for
-  Activity. Renaming a `detail` field breaks a push's words. The per-switch
-  tests catch it for the events they cover.
+- **Words that drift from Activity.** The push has its own sentences,
+  written to match `describe()`. If Activity's wording changes, the push's
+  does not follow on its own.
 - **A sandbox token sent to production.** A debug build's APNs token only
   works with Apple's sandbox. The phone sends `environment` with it, and the
   server picks the APNs host from that.
@@ -595,20 +635,19 @@ The ask says "in Settings". The pushes only reach the phone.
 
 - Nothing was run. The boards are drawings in the app's colours, not
   captures.
-- The audit entries listed under "Today" were read from `expenses.ts`
-  (lines ~270–300 and ~390–400, the void at ~686) and `activity.ts` on
-  2057d40. I did not read every caller in `bank.ts`, `card-payments.ts` and
-  `owed-back.ts`.
-- The count of 81 actions is from `AUDIT_ACTIONS` on 2057d40.
+- The call sites were found with `grep` for `writeAudit` and the expense,
+  settlement and repayment actions on 2057d40. I read the lines around each
+  in `expenses.ts`, `card-payments.ts`, `balance.ts`, `owed-back.ts` and
+  `transfer.ts`. A change made with raw SQL and no `writeAudit` would not
+  show up, and would not be caught by the match test either.
+- That `bank.ts` needs no call of its own rests on it adding expenses
+  through `createExpense` (lines ~430 and ~537) and filling bills through
+  `enterAmount`. I did not read every path in it.
 - The agent tools are from the tool names in `mcp.ts` and `mcp-tools.ts`.
 - That a device token is one group is from `api-tokens.ts` (a token stores
   one `memberId` and `householdId`).
 - The APNs facts (`.p8` keys, HTTP/2, 410 for a dead token, sandbox and
-  production hosts, a simulator not receiving real pushes), the relay
-  pattern, and how often iOS runs `BGAppRefreshTask` are from general
-  knowledge, not checked against Apple's current
-  documents. Whether the iOS app is on the App Store or TestFlight is not
-  recorded in the repo.
-- That `audit_log.at` is the transaction's start time, which matters for the
-  late-commit case, follows from `defaultNow()` and Postgres's `now()`. Not
-  tested.
+  production hosts, a simulator not receiving real pushes), `pg_notify`
+  being delivered on commit, and how often iOS runs `BGAppRefreshTask` are
+  from general knowledge, not checked against current documents. Whether the
+  iOS app is on the App Store or TestFlight is not recorded in the repo.
