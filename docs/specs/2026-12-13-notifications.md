@@ -6,6 +6,12 @@
 
 Decisions:
 
+- **2026-12-13: at most one Clementine notification at a time.** "There can
+  at most be one notification from Clementine at once. If there are multiple,
+  we just aggregate the message." A new push replaces the one already on the
+  phone (`apns-collapse-id`) and sums up everything the person has not seen
+  yet: the old changes and the new ones together. Opening the app clears it
+  and starts the count again.
 - **Question 3, 2026-12-13: once a minute.** "Once a minute". As
   recommended. The sender runs every minute and sends each person one push
   per group, counting what is waiting. A bank sync that shares six card
@@ -203,13 +209,18 @@ A sender runs every minute inside the server, next to the daily job:
    two servers never take the same one.
 2. For each event, work out who could hear it (the table in section 1), and
    drop the people whose switch is off or who have no phone for that group.
-3. Gather by person and group: one push each, counting what is there
-   (Question 3).
-4. Send to Apple, write one `notification_push` row per push, and mark the
-   events sent.
+3. For each person and phone with something new, gather **everything not
+   yet seen**: the new events, plus the events in earlier pushes to that
+   phone since the person last opened the app (`push_device.seen_at`).
+4. Send one push per phone that sums all of it up, with the same
+   `apns-collapse-id` every time, so it replaces the one already there.
+   Write one `notification_push` row per push, and mark the events sent.
+
+So there is never more than one Clementine notification on a phone. A phone
+with nothing new gets nothing, even if its last push is still showing.
 
 The words are worked out at send time, from the rows as they are then. An
-expense added and then removed within the same minute is said as both.
+expense added and then removed before the person looks is said as both.
 
 ### 4. The phone
 
@@ -232,9 +243,14 @@ Today the app has no push code. It needs:
   Question 6.
 - **"This server can't send notifications"** in place of the switches when
   the server has no Apple key. The preferences route says whether it can.
-- **Opening the right place on a tap.** A notification about an expense
-  opens the Expenses tab. A payment opens Balance. The app has no screen for
-  one expense yet, so the tap does not go further.
+- **Saying it has been seen.** Whenever the app comes to the front, it
+  clears Clementine's notification from the phone
+  (`removeAllDeliveredNotifications`) and calls
+  `POST /api/v1/notifications/seen`, which sets `seen_at` on this phone's
+  row. The next push starts a fresh count.
+- **Opening the right place on a tap.** A push about one expense opens the
+  Expenses tab; about one payment, Balance; a summary of several, Expenses.
+  The app has no screen for one expense yet, so the tap does not go further.
 
 A phone signed in to Home gets notifications for Home only. To hear about a
 second group, a person signs that phone in to it, which the app does not
@@ -243,19 +259,31 @@ support today (one server address and one token per install). That is in
 
 ### 5. The push
 
-**One push per person per group per minute** (Question 3). If one change is
-waiting for Alex in Home, Alex gets its sentence. If several are, Alex gets
-one push that counts them.
+**At most one notification on the phone, checked once a minute** (Question
+3 and the one-at-a-time rule). If one change is unseen, Alex gets its
+sentence. If several are, the push sums them up, and each new push replaces
+the last.
 
 One change:
 
 > **Clementine** · Home
 > Sam added Groceries: $120.00, your share $60.00
 
-Several:
+A minute later Sam adds two more, and Alex has not opened the app. The
+first push is replaced by:
 
 > **Clementine** · Home
-> 4 changes: Electricity, Hardware store, Groceries, and Sam paid you $200.00
+> 3 changes: Groceries, Electricity and Hardware store
+
+Many:
+
+> **Clementine** · Home
+> 9 changes: Groceries, Electricity, Hardware store and 6 more. Sam paid you
+> $200.00.
+
+Payments to you are named on their own, after the expenses, because they are
+about you. A summary lists at most three expenses by name, then "and N
+more", so it fits in the four lines the lock screen shows.
 
 Rules for the words:
 
@@ -266,8 +294,8 @@ Rules for the words:
 - **What the push shows** is Question 4. A push is read on the lock screen,
   where anyone holding the phone can see it.
 - **An import is one line**: "Sam imported 40 expenses".
-- Every push carries the group's id as its `thread-id`, so iOS stacks a
-  group's notifications together.
+- Every push carries `apns-collapse-id: clementine`, so iOS shows only the
+  newest. One phone sign-in is one group, so one id per phone is enough.
 
 **How it reaches Apple** (Question 2): the server sends HTTP/2 requests to
 APNs itself, with a JWT signed by its own `.p8` key, and `APNS_TOPIC` (the
@@ -328,12 +356,13 @@ savePreferences(db, me, next): Promise<void>        // writes nothing if nothing
 // The phone's routes. `via` is the device token the phone signed in with.
 registerPhone(db, me, via, apnsToken, environment): Promise<void>
 forgetPhone(tx, me, via): Promise<void>             // also called when the device token is revoked
+markSeen(db, me, via): Promise<void>                // the app came to the front; the count starts again
 
 // instrumentation.ts, every minute.
 sendPending(db, now, deps: { push: Pusher }): Promise<SendSummary>
 ```
 
-Six functions. Features call one, `notify`. The caller says what happened
+Seven functions. Features call one, `notify`. The caller says what happened
 and who did it. The module decides who hears it, whether their switch is on,
 the words, gathering, and the call to Apple.
 
@@ -411,6 +440,7 @@ push_device                       one row per phone sign-in that allowed notific
   apns_token      text            sealed with secret-box
   environment     text            'production' or 'sandbox' (a debug build)
   created_at      timestamptz
+  seen_at         timestamptz null   the last time the app came to the front
   gone_at         timestamptz null   set on sign-out, token revoked, or APNs 410
   unique (api_token_id) where gone_at is null
 ```
@@ -449,6 +479,9 @@ push_device                       one row per phone sign-in that allowed notific
 - `POST /api/v1/push-devices` with `{ apnsToken, environment }` registers the
   phone signed in with this device token. `DELETE /api/v1/push-devices`
   forgets it.
+- `POST /api/v1/notifications/seen` sets `seen_at` on this phone's row. It
+  writes no audit entry: it changes nothing anyone else can see, and it
+  happens every time the app opens.
 - Each goes in `openapi.ts` and `Models.swift` in the same change.
 - **Agents get no tool.** MCP tokens cannot call `/api/v1` (each token kind
   looks only for its own prefix), and an agent should not change what a
@@ -485,10 +518,16 @@ Written first, against PGlite:
 - Running the sender twice sends nothing twice. Two senders at once send
   each event once.
 - Three events in one minute make one push that counts them.
+- **One at a time:** one event, then two more a minute later with no
+  `seen` call between, make a second push that names all three, with the
+  same collapse id. After `seen`, the next push names only what came after.
+- A minute with nothing new sends nothing, even with unseen changes.
+- A summary of nine expenses names three and says "and 6 more", and names a
+  payment to you on its own.
 - An APNs 410 marks the phone gone. Revoking the device token marks it gone
   in the same transaction. Signing out does too.
 - A save that changes nothing writes no preference row and no audit entry.
-- `openapi.test.ts` covers the three new routes.
+- `openapi.test.ts` covers the four new routes.
 - There is no Playwright story: the web app does not change unless Question
   6 adds a page. The phone's side is checked by hand on a real device, since
   a simulator cannot get a push from APNs.
@@ -631,6 +670,13 @@ The ask says "in Settings". The pushes only reach the phone.
 - **The Apple key expires or is revoked.** Every push fails with 403. The
   server log says so; nothing on screen does.
 - **Amounts on a locked phone.** Question 4.
+- **A notification swiped away still counts.** iOS does not tell the app
+  when a person dismisses a notification without opening the app. So the
+  next push still sums up what they swiped away: "5 changes", when they
+  remember seeing 2. Only opening the app starts the count again.
+- **A replaced push can hide a change.** If the newest push is a summary,
+  the earlier, more detailed sentence is gone from the lock screen. The
+  detail is in the app.
 - **Words that drift from Activity.** The push has its own sentences,
   written to match `describe()`. If Activity's wording changes, the push's
   does not follow on its own.
@@ -654,7 +700,7 @@ The ask says "in Settings". The pushes only reach the phone.
 - That a device token is one group is from `api-tokens.ts` (a token stores
   one `memberId` and `householdId`).
 - The APNs facts (`.p8` keys, HTTP/2, 410 for a dead token, sandbox and
-  production hosts, a simulator not receiving real pushes), `pg_notify`
+  production hosts, a simulator not receiving real pushes, `apns-collapse-id` replacing a delivered notification, `removeAllDeliveredNotifications`, iOS not telling the app about a dismissed notification), `pg_notify`
   being delivered on commit, and how often iOS runs `BGAppRefreshTask` are
   from general knowledge, not checked against current documents. Whether the
   iOS app is on the App Store or TestFlight is not recorded in the repo.
