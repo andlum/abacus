@@ -34,7 +34,7 @@ function Detail({ e, members, back }: { e: ExpenseWithShares; members: Member[];
         <p>
           <span className="tag warn">not split</span> Not in the balance:{" "}
           {REASON_TEXT[e.unassignedReason ?? ""] ?? "its shares could not be worked out"}.{" "}
-          <Link href="/#to-do">Fix it</Link>
+          <Link href={`/expenses/${e.id}`}>Fix it</Link>
         </p>
       )}
       {e.status === "posted" && e.computation && (

@@ -1065,3 +1065,33 @@ export const opsReport = pgTable("ops_report", {
 });
 
 export type OpsReport = typeof opsReport.$inferSelect;
+
+// A thing that needs a person to act (src/lib/inbox). One open row per key
+// per group; a resolved row is kept, with `resolved_at` set. Nothing outside
+// lib/inbox reads or writes this table.
+export const inboxTask = pgTable(
+  "inbox_task",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: householdRef(),
+    // Names the thing, so posting again updates the open task.
+    key: text("key").notNull(),
+    kind: text("kind").notNull(),
+    // Null means the whole group.
+    toMemberId: uuid("to_member_id").references(() => member.id),
+    title: text("title").notNull(),
+    detail: text("detail"),
+    linkLabel: text("link_label").notNull(),
+    linkHref: text("link_href").notNull(),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("inbox_task_one_open_per_key")
+      .on(t.householdId, t.key)
+      .where(sql`${t.resolvedAt} is null`),
+  ],
+);
+
+export type InboxTaskRow = typeof inboxTask.$inferSelect;

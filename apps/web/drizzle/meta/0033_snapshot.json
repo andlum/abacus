@@ -1,5 +1,5 @@
 {
-  "id": "cc7b2d8b-736d-4693-bd5f-c7bb56030b11",
+  "id": "77c1004e-c782-4dd2-9be2-faeb14219a81",
   "prevId": "9e9275e6-d96d-4c61-8f4b-5ac71c3de014",
   "version": "7",
   "dialect": "postgresql",
@@ -2158,7 +2158,7 @@
         },
         "expense_total_present": {
           "name": "expense_total_present",
-          "value": "\"expense\".\"status\" in ('needs_amount', 'void') or \"expense\".\"total_cents\" is not null"
+          "value": "\"expense\".\"status\" = 'needs_amount' or \"expense\".\"total_cents\" is not null"
         },
         "expense_template_period": {
           "name": "expense_template_period",
@@ -2937,6 +2937,144 @@
           "tableTo": "member",
           "columnsFrom": [
             "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.inbox_task": {
+      "name": "inbox_task",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "household_id": {
+          "name": "household_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_member_id": {
+          "name": "to_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_label": {
+          "name": "link_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_href": {
+          "name": "link_href",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "inbox_task_one_open_per_key": {
+          "name": "inbox_task_one_open_per_key",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"inbox_task\".\"resolved_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "inbox_task_household_id_household_id_fk": {
+          "name": "inbox_task_household_id_household_id_fk",
+          "tableFrom": "inbox_task",
+          "tableTo": "household",
+          "columnsFrom": [
+            "household_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "inbox_task_to_member_id_member_id_fk": {
+          "name": "inbox_task_to_member_id_member_id_fk",
+          "tableFrom": "inbox_task",
+          "tableTo": "member",
+          "columnsFrom": [
+            "to_member_id"
           ],
           "columnsTo": [
             "id"

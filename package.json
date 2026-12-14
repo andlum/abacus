@@ -17,6 +17,7 @@
     "db:counts": "pnpm --filter @abacus/web db:counts",
     "db:generate": "pnpm --filter @abacus/web db:generate",
     "db:migrate": "pnpm --filter @abacus/web db:migrate",
-    "db:provision": "pnpm --filter @abacus/web db:provision"
+    "db:provision": "pnpm --filter @abacus/web db:provision",
+    "ios:testflight": "bash scripts/ios-testflight.sh"
   }
 }

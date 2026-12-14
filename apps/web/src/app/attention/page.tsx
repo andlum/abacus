@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// This used to be its own page. The to-do list now lives on Home.
+// This used to be its own page, then a card on Home. It is the Inbox now.
 export default function Moved() {
-  redirect("/#to-do");
+  redirect("/?inbox=open");
 }

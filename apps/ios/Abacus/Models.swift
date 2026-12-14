@@ -131,6 +131,22 @@ struct Attention: Codable, Sendable {
     let count: Int
 }
 
+struct Inbox: Codable, Sendable {
+    struct Task: Codable, Identifiable, Sendable {
+        struct Link: Codable, Sendable { let label: String; let href: String }
+        let key: String
+        let kind: String
+        let title: String
+        let detail: String?
+        let link: Link
+        let postedAt: String
+        var id: String { key }
+    }
+    let tasks: [Task]
+    let count: Int
+    let state: String
+}
+
 struct Settlement: Codable, Identifiable, Sendable {
     let id: String
     let fromMemberId: String
