@@ -1,0 +1,200 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Notifications boards</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT@9..144,900,100&display=swap"><style>
+:root{color-scheme:light dark;--grove:#13261F;--pith:#FFF4E2;
+--background:light-dark(var(--pith),var(--grove));--foreground:light-dark(var(--grove),var(--pith));
+--card:light-dark(#FFFFFF,#1C3A2E);--primary:#F07A1A;--primary-foreground:var(--grove);
+--secondary:light-dark(#1F4A38,#2E5A47);--secondary-foreground:var(--pith);
+--muted:light-dark(#F7E6CC,#1A3328);--muted-foreground:light-dark(#4A5A40,#D9CBB3);
+--accent:light-dark(#FCEBCF,#24453A);--border:light-dark(#E5CBA2,rgb(255 244 226 / 14%));
+--input:light-dark(#9C7E55,rgb(255 244 226 / 26%));--edge:light-dark(var(--grove),rgb(255 244 226 / 22%));
+--mist:light-dark(color-mix(in oklch,#F07A1A 18%,transparent),color-mix(in oklch,#F07A1A 14%,transparent));
+--shadow-soft:4px 4px 0 light-dark(#1F4A38,rgb(0 0 0 / 35%));
+--sans:"Figtree",ui-sans-serif,system-ui,sans-serif;--serif:"Fraunces",ui-serif,Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 32px 96px;background:var(--background);color:var(--foreground);font:14px/1.5 var(--sans);min-width:1344px;-webkit-font-smoothing:antialiased}
+.doc{max-width:1280px;margin:0 auto}
+.doc>h1{font:900 34px/1.15 var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.lede{max-width:760px;color:var(--muted-foreground);margin:4px 0}
+.warnbar{display:inline-block;margin:12px 0 0;padding:6px 12px;border-radius:999px;background:var(--muted);font-weight:600;font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+.toggle{font:600 13px var(--sans);color:var(--foreground);background:var(--card);border:1px solid var(--border);border-radius:999px;height:36px;padding:0 16px;cursor:pointer;white-space:nowrap}
+.band{margin-top:56px}
+.band>h2{font:900 24px/1.2 var(--serif);letter-spacing:-.01em;margin:0 0 4px}
+.band>h2 small{font:600 13px var(--sans);color:var(--muted-foreground);margin-left:8px;letter-spacing:0}
+.cap{max-width:760px;color:var(--muted-foreground);margin:4px 0 16px}
+.sub{font:600 13px var(--sans);margin:28px 0 10px}
+.key{display:flex;gap:20px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--muted-foreground);align-items:center}
+.q{display:inline-block;background:var(--primary);color:var(--grove);font:700 10px/1 var(--sans);padding:3px 6px;border-radius:999px;vertical-align:middle;margin-left:6px;letter-spacing:.02em;white-space:nowrap}
+.ring{outline:2px dashed var(--primary);outline-offset:4px}
+.frame{position:relative;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--background);background-image:radial-gradient(120% 28rem at 50% -8rem,var(--mist),transparent 70%);background-repeat:no-repeat}
+.frame.cut::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(transparent,var(--background))}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:18px 24px 8px;color:var(--muted-foreground);font-size:14px}
+.hd .l,.hd .r{display:flex;align-items:center;gap:10px}
+.mark{width:26px;height:26px;border-radius:8px;background:#13261F;display:grid;place-items:center}
+.mark i{width:14px;height:14px;border-radius:50%;background:#F07A1A;display:block}
+.word{font:900 22px/1 var(--serif);letter-spacing:-.02em;color:var(--foreground)}
+.pill{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--foreground);font:500 13px var(--sans);white-space:nowrap}
+.pill.p{background:var(--primary);border-color:var(--primary);color:var(--grove);height:36px;padding:0 16px}
+.pill.o{height:36px;padding:0 16px}
+.nav{display:flex;align-items:center;gap:4px;padding:8px 24px;border-bottom:1px solid var(--border)}
+.nav a{padding:6px 12px;border-radius:999px;font-weight:500;color:var(--muted-foreground)}
+.nav a.on{background:var(--secondary);color:var(--secondary-foreground)}
+.nav .sp{margin-left:auto}
+.main{padding:36px 24px 40px}
+.trow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:24px}
+.h1{font:900 36px/1.15 var(--serif);letter-spacing:-.02em;margin:0}
+.h2{font:900 24px/1.2 var(--serif);letter-spacing:-.01em;margin:0}
+.card{background:var(--card);border:2px solid var(--edge);border-radius:16px;box-shadow:var(--shadow-soft);padding:24px}
+.lbl{color:var(--muted-foreground);font-size:14px}
+.hero{font:900 36px/1.2 var(--serif);letter-spacing:-.02em;margin:4px 0 0}
+.fold{border:1px solid var(--border);border-radius:16px;padding:10px 16px;font-weight:500;background:var(--card)}
+.fold::before{content:"\25B8";color:var(--muted-foreground);margin-right:8px}
+.lhead{display:flex;justify-content:space-between;align-items:baseline;margin-top:32px}
+.note{color:var(--muted-foreground);font-size:14px;margin:8px 0}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:2px solid var(--edge);border-radius:16px;box-shadow:var(--shadow-soft);margin:16px 0;font-size:14px}
+th,td{padding:0 16px;border-bottom:1px solid var(--border);text-align:left}
+th{height:44px;font-size:12px;font-weight:500;color:var(--muted-foreground)}
+td{padding-top:12px;padding-bottom:12px;vertical-align:top}
+tr:last-child>td{border-bottom:0}
+tfoot th{font-size:14px;color:var(--foreground);font-weight:600;border-bottom:0;height:48px}
+tbody.f tr:last-child>td{border-bottom:1px solid var(--border)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.u{text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--foreground) 25%,transparent);text-underline-offset:4px}
+.m{color:var(--muted-foreground)}
+.tag{display:inline-flex;border-radius:999px;background:var(--muted);color:var(--muted-foreground);font-size:12px;font-weight:500;padding:2px 10px;margin-left:6px;white-space:nowrap}
+.maths{display:block;font-size:12px;color:var(--muted-foreground);margin-top:4px}
+.maths::before{content:"\25B8 "}
+.bal{display:flex;align-items:center;gap:12px;padding-bottom:4px}
+.bal b{font-size:16px;font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.card h4{margin:0 0 10px;font:600 16px var(--sans);display:flex;gap:8px;align-items:center}
+.badge{background:var(--primary);color:var(--grove);font:700 12px/1 var(--sans);padding:4px 8px;border-radius:999px}
+.h5{font:600 14px var(--sans);margin:0 0 4px}
+.inp{display:inline-block;width:96px;height:36px;border:1px solid var(--input);border-radius:10px;background:var(--card);vertical-align:middle}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
+.ghost{border:2px dashed var(--border);border-radius:16px;padding:16px;color:var(--muted-foreground);font-size:13px}
+.shade{position:absolute;inset:0;background:rgb(0 0 0 / 30%)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:440px;background:var(--card);border-left:2px solid var(--edge);padding:20px;box-shadow:var(--shadow-soft)}
+.panel table{box-shadow:none;border-width:1px;border-color:var(--border)}
+.panel th,.panel td{padding-left:10px;padding-right:10px}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;font:600 16px var(--sans)}
+.rail{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+.rail .lhead{margin-top:0}
+.side{display:grid;gap:16px}
+.card.s{padding:16px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tile .v{font:900 22px/1.2 var(--serif);letter-spacing:-.01em;margin-top:2px}
+.tile .d{font-size:13px;color:var(--muted-foreground)}
+.slim{display:flex;align-items:center;gap:16px;padding:12px 20px}
+.slim .fold{margin-left:auto;padding:6px 14px}
+.h1,.h2,.hero,.word,.tile .v,.doc>h1,.band>h2{font-variation-settings:'SOFT' 100}
+.ck{display:inline-block;width:18px;height:18px;border:2px solid var(--input);border-radius:4px;vertical-align:-4px;margin-right:10px;background:var(--card)}
+.ck.on{background:var(--primary);border-color:var(--primary);position:relative}
+.ck.on::after{content:"✓";position:absolute;inset:-3px 0 0 2px;font-size:13px;font-weight:700;color:var(--primary-foreground)}
+.ck.no{opacity:.35}
+tr.off td{color:var(--muted-foreground)}
+tr.hl td{background:var(--mist)}
+.steps{display:flex;gap:8px;margin:4px 0 18px;font-size:14px}
+.steps span{padding:4px 12px;border-radius:999px;border:1px solid var(--border);color:var(--muted-foreground)}
+.steps span.on{background:var(--secondary);color:var(--secondary-foreground);border-color:var(--secondary)}
+.steps span.done{color:var(--foreground)}
+.seg{display:inline-flex;border:1px solid var(--input);border-radius:8px;overflow:hidden;font-size:13px}
+.seg span{padding:4px 9px;border-left:1px solid var(--input)}
+.seg span:first-child{border-left:0}
+.seg span.on{background:var(--secondary);color:var(--secondary-foreground)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.foot b{font-size:16px}
+.sum{font-size:15px;line-height:1.7;margin:0}
+.sum td{padding:6px 10px}
+.pct{display:inline-block;width:46px;border:1px solid var(--input);border-radius:6px;padding:1px 6px;text-align:right;font-size:13px}
+.ib{position:relative;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--input);background:var(--card);color:var(--foreground)}
+.ib svg{width:16px;height:16px}
+.ib .n{position:absolute;top:-6px;right:-8px;background:var(--primary);color:var(--grove);font:700 11px/1 var(--sans);padding:3px 6px;border-radius:999px;border:2px solid var(--background)}
+.ib.big{width:56px;height:56px}.ib.big svg{width:26px;height:26px}.ib.big .n{font-size:14px;padding:4px 8px;top:-8px;right:-12px}
+.states{display:flex;gap:56px;align-items:flex-start;flex-wrap:wrap}
+.state{display:grid;gap:10px;justify-items:start;max-width:300px}
+.state b{font:900 20px var(--serif)}
+.ptitle{font:900 24px/1.2 var(--serif);margin:0}
+.psec{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground);margin:22px 0 4px;display:flex;justify-content:space-between;align-items:center}
+.msg{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--border);font-size:14px}
+.msg .t{font-weight:600}.msg .d{grid-column:1;color:var(--muted-foreground);font-size:13px}
+.msg .a{grid-row:1 / span 2;grid-column:2;align-self:center}
+.x{color:var(--muted-foreground);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.close{position:absolute;top:18px;right:18px;color:var(--muted-foreground);font-size:18px}
+.phone{width:375px}
+.arch{display:grid;grid-template-columns:1fr 60px 1.1fr 60px 1fr;align-items:center;gap:0;max-width:1100px}
+.arch .col{display:grid;gap:10px}
+.box{background:var(--card);border:2px solid var(--edge);border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:var(--shadow-soft)}
+.box code{font-size:12px}
+.box.k{border-style:dashed;box-shadow:none}
+.wall{border:2px solid var(--primary);border-radius:16px;padding:14px;display:grid;gap:10px;background:var(--mist)}
+.wall .front{background:var(--card);border:2px solid var(--edge);border-radius:12px;padding:12px 14px;font-size:13px}
+.wall .inside{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.arr{text-align:center;color:var(--muted-foreground);font-size:22px}
+
+.sw{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--border);align-items:center}
+.sw:first-of-type{border-top:0}
+.sw .t{font-weight:600}.sw .d{grid-column:1;color:var(--muted-foreground);font-size:13px}
+.sw .tg{grid-row:1 / span 2;grid-column:2}
+.tg{display:inline-block;width:44px;height:26px;border-radius:999px;background:var(--muted);border:1px solid var(--input);position:relative}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0 / 25%)}
+.tg.on{background:var(--primary);border-color:var(--primary)}
+.tg.on::after{left:20px}
+.ios{width:375px;border:2px solid var(--edge);border-radius:40px;overflow:hidden;background:var(--background);box-shadow:var(--shadow-soft)}
+.ios .bar{display:flex;justify-content:space-between;padding:14px 26px 6px;font:600 13px var(--sans)}
+.ios .nb{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 4px;color:var(--primary);font-size:15px}
+.ios .body{padding:4px 16px 24px}
+.ios .ttl{font:900 30px/1.15 var(--serif);margin:6px 0 4px}
+.ios .grp{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:4px 14px;margin-top:14px}
+.ios .tabs{display:flex;justify-content:space-around;border-top:1px solid var(--border);padding:10px 0 22px;font-size:11px;color:var(--muted-foreground)}
+.lock{width:375px;height:560px;border-radius:40px;overflow:hidden;border:2px solid var(--edge);background:linear-gradient(160deg,#1F4A38,#13261F 60%,#0d1b16);color:#FFF4E2;position:relative;box-shadow:var(--shadow-soft)}
+.lock .time{text-align:center;font:200 76px/1 var(--sans);margin-top:58px;letter-spacing:-.02em}
+.lock .date{text-align:center;font:500 16px var(--sans);opacity:.85;margin-top:4px}
+.note-i{margin:0 12px 10px;background:rgb(255 244 226 / 18%);backdrop-filter:blur(10px);border-radius:20px;padding:12px 14px;display:grid;grid-template-columns:38px 1fr auto;gap:2px 10px;font-size:14px}
+.note-i .ic{grid-row:1 / span 2;width:38px;height:38px;border-radius:9px;background:#13261F;display:grid;place-items:center;border:1px solid rgb(255 244 226 / 25%)}
+.note-i .ic i{width:18px;height:18px;border-radius:50%;background:#F07A1A;display:block}
+.note-i .a{font-weight:600}.note-i .w{font-size:12px;opacity:.7}
+.note-i .b{grid-column:2 / span 2}
+.stack{position:absolute;left:0;right:0;bottom:40px}
+.stack .under{margin:-6px 24px 0;height:10px;border-radius:0 0 16px 16px;background:rgb(255 244 226 / 10%)}
+.cardrow{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+.lnav a{display:block;padding:6px 12px;border-radius:10px;color:var(--muted-foreground);font-weight:500}
+.lnav a.on{background:var(--secondary);color:var(--secondary-foreground)}
+.sgrid{display:grid;grid-template-columns:12rem minmax(0,1fr);gap:32px}
+.ro{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border)}
+.ro:first-of-type{border-top:0}
+.capt{font:600 13px var(--sans);margin:12px 0 0;max-width:375px}
+.capt span{display:block;font-weight:400;color:var(--muted-foreground)}
+.capt span.q{display:inline-block;color:var(--grove);font-weight:700}
+</style></head><body><div class="doc"><div class="top"><div><h1>Notifications: push to the phone</h1><p class="lede">Boards for the spec <code>docs/specs/2026-12-13-notifications.md</code>. Push notifications on the iOS app only, no email. The phone's Notifications screen and its other states, what arrives on the lock screen, and who calls what. Every question is decided.</p><span class="warnbar">These are drawings, not captures from the running app.</span><div class="key"><span><span class="q">Q2</span> the spec question this depends on</span><span>Dashed boxes come later, or only on some servers.</span><span>Alex, Sam and every amount are invented.</span></div></div><button class="toggle" onclick="var r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=d?'light':'dark'">Switch light / dark</button></div>
+
+<section class="band"><h2>The phone: Notifications<small>iPhone, 375pt · the only place they live</small></h2><p class="cap">Reached from a gear beside Sign out. Four switches, all off until the person turns one on. Turning on the first one is when iOS asks for permission, not at sign-in. Alex has turned on new expenses and payments. A phone signed in to Home hears about Home only.</p>
+<div class="cardrow">
+<div><div class="ios"><div class="bar"><span>9:41</span><span>●●● ▮</span></div><div class="nb"><span>‹ Balance</span><span></span></div><div class="body"><div class="ttl">Notifications</div><p class="note" style="margin:0">Only you see these. They are for Home.</p>
+<div class="grp"><div class="sw"><span class="t">New expenses</span><span class="d">Anything added: typed in, a recurring cost posting, a card purchase shared, a bill getting its amount.</span><span class="tg on"></span></div>
+<div class="sw"><span class="t">Edits</span><span class="d">An expense saved with changes.</span><span class="tg"></span></div>
+<div class="sw"><span class="t">Removed expenses</span><span class="d">An expense removed.</span><span class="tg"></span></div>
+<div class="sw"><span class="t">Payments to or from me</span><span class="d">A payment someone else records, changes or undoes, where you paid or were paid.</span><span class="tg on"></span></div></div>
+<p class="note" style="font-size:13px">An agent's change counts like anyone's. Nothing about incomes is ever sent.</p></div><div class="tabs"><span>⚖︎<br>Balance</span><span>☰<br>Expenses</span></div></div><p class="capt">Allowed, two switches on</p></div>
+<div><div class="ios"><div class="bar"><span>9:41</span><span>●●● ▮</span></div><div class="nb"><span>‹ Balance</span><span></span></div><div class="body"><div class="ttl">Notifications</div><p class="note" style="margin:0">Only you see these. They are for Home.</p>
+<div class="grp" style="background:var(--muted)"><p style="margin:10px 0 4px;font-weight:600">Notifications are off for Clementine in iOS Settings.</p><p class="note" style="margin:0 0 10px">Your choices are saved, but nothing will arrive until you allow them. <span class="u" style="color:var(--primary)">Open iOS Settings</span></p></div>
+<div class="grp"><div class="sw"><span class="t">New expenses</span><span class="tg on"></span></div><div class="sw"><span class="t">Edits</span><span class="tg"></span></div><div class="sw"><span class="t">Removed expenses</span><span class="tg"></span></div><div class="sw"><span class="t">Payments to or from me</span><span class="tg on"></span></div></div></div><div class="tabs"><span>⚖︎<br>Balance</span><span>☰<br>Expenses</span></div></div><p class="capt">Said no to the permission prompt</p></div>
+<div><div class="ios" style="border-style:dashed"><div class="bar"><span>9:41</span><span>●●● ▮</span></div><div class="nb"><span>‹ Balance</span><span></span></div><div class="body"><div class="ttl">Notifications</div>
+<div class="grp" style="background:var(--muted)"><p style="margin:10px 0 4px;font-weight:600">This server can't send notifications.</p><p class="note" style="margin:0 0 10px">Whoever runs it hasn't set it up with Apple. The switches are hidden until they do.</p></div></div><div class="tabs" style="margin-top:260px"><span>⚖︎<br>Balance</span><span>☰<br>Expenses</span></div></div><p class="capt">A self-hosted server with no Apple keys <span class="q">Q2</span><span>Under Question 2 A, this is most self-hosted servers.</span></p></div>
+</div></section>
+
+<section class="band"><h2>On the lock screen<small>one change, then the push that replaces it <span class="q">Q3</span> <span class="q">Q4</span></small></h2><p class="cap">Left: one change in a minute. Right: Alex has not opened the app, and three more changes came in; the push that replaces the first sums up all four. Sentences match the Activity page, because both come from <code>describe()</code>. A new push replaces the one already showing, so there is never more than one. A tap on an expense opens Expenses; a payment opens Balance.</p>
+<div class="cardrow">
+<div><div class="lock"><div class="time">9:41</div><div class="date">Saturday 13 December</div><div class="stack"><div class="note-i"><span class="ic"><i></i></span><span class="a">Clementine · Home</span><span class="w">now</span><span class="b">Sam added Groceries: $120.00, your share $60.00</span></div></div></div><p class="capt">One change: description, total and your share (Question 4, decided)</p></div>
+<div><div class="lock"><div class="time">9:41</div><div class="date">Saturday 13 December</div><div class="stack"><div class="note-i"><span class="ic"><i></i></span><span class="a">Clementine · Home</span><span class="w">now</span><span class="b">4 changes: Groceries, Electricity and Hardware store. Sam paid you $200.00.</span></div><div class="under"></div></div></div><p class="capt">At most one at a time (decided)<span>It replaced the push on the left. Opening the app clears it and starts the count again.</span></p></div>
+<div><div class="lock"><div class="time">9:41</div><div class="date">Saturday 13 December</div><div class="stack"><div class="note-i"><span class="ic"><i></i></span><span class="a">Clementine · Home</span><span class="w">2m ago</span><span class="b">Your agent added Hardware store: $35.00, your share $17.50</span></div></div></div><p class="capt">Your own agent's change (Question 5, decided)<span>Alex hears about it. Sam sees "Alex's agent added…".</span></p></div>
+</div></section>
+
+<section class="band"><h2>Who calls what<small>the module <span class="q">Q1</span> <span class="q">Q2</span></small></h2><p class="cap">Each change calls <code>notify(tx, …)</code> next to its <code>writeAudit</code>, in the same transaction, so a rollback takes the event with it. <code>notify</code> only writes one event row. Every minute the sender takes unsent events, works out who may hear each, keeps people whose switch is on and who have a phone, and sends one push per person per group to Apple. Nothing outside the orange box imports anything but <code>index.ts</code>, and <code>incomes.ts</code> may not import it at all; a test enforces both.</p>
+<div class="arch"><div class="col"><div class="box"><code>expenses.ts</code><br><span class="m">postDue · createExpense · settle · voidExpense</span></div><div class="box"><code>card-payments.ts</code> <span class="m">setStillShared</span></div><div class="box"><code>balance.ts</code>, <code>owed-back.ts</code> <span class="m">payments</span></div><div class="box"><code>transfer.ts</code> <span class="m">one event per import</span></div><div class="box k"><code>bank.ts</code>, agents <span class="m">→ through createExpense, no call of their own</span></div><div class="box" style="background:var(--muted);box-shadow:none"><code>incomes.ts</code> <span class="m">→ may not import it</span></div></div>
+<div class="arr">→</div>
+<div class="wall"><div class="front"><b><code>lib/notifications/index.ts</code></b><br><code>notify</code> <span class="m">(features)</span> · <code>sendPending</code> <span class="m">(timer)</span><br><code>preferences</code> · <code>savePreferences</code> · <code>registerPhone</code> · <code>forgetPhone</code> <span class="m">(phone routes)</span></div><div class="inside"><div class="box"><code>events.ts</code><br>one row per notify call</div><div class="box"><code>recipients.ts</code><br>joined, not removed, not the actor, has a phone</div><div class="box"><code>prefs.ts</code> · <code>devices.ts</code><br>newest row per member; phones</div><div class="box"><code>send.ts</code><br>one push per person per group per minute</div><div class="box" style="grid-column:span 2"><code>apns.ts</code> · words that match <code>describe()</code>, and the call to Apple</div></div></div>
+<div class="arr">→</div>
+<div class="col"><div class="box">APNs, signed with this server's <code>APNS_*</code> key</div><div class="box" style="background:var(--muted);box-shadow:none">The match test reads <code>audit_log</code> to check that every change that should notify did. The module never reads it.</div></div></div>
+</section>
+</div></body></html>
