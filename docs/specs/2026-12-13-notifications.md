@@ -2,9 +2,18 @@
 
 ## Status
 
-**Open, 2026-12-13.** Six questions wait for the owner. Nothing is built.
+**Open, 2026-12-13.** Five questions wait for the owner. Nothing is built.
 
 Decisions:
+
+- **Question 2, 2026-12-13: each server pushes with its own Apple key.**
+  "Server's Apple key". As recommended. The server sends pushes to Apple
+  itself, signed with the key in `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`
+  and `APNS_TOPIC`. The hosted server has the owner's key. A self-hoster gets
+  notifications only by building the app under their own Apple Developer
+  account. A server without the keys sends nothing, and the app says "This
+  server can't send notifications". There is no relay and the app does not
+  check for itself in the background.
 
 - **2026-12-13: push notifications on the phone app only. No email.** "I
   don't think we should send emails. These should only be push notifications
@@ -17,7 +26,7 @@ Decisions:
   enabled." A person gets a notification only if the Clementine app is
   installed and signed in on their phone, they turned the switch on, and iOS
   allows Clementine's notifications. This is what sections 1 and 3 already
-  say. How the push gets to the phone is still Question 2.
+  say. How the push gets to the phone is Question 2, decided above.
 - **2026-12-13: no "What my agents do" switch.** "I don't think we need a
   notification for 'what my agents do'." An agent can only add, edit and
   void expenses (`add_expense`, `edit_expense`, `void_expense` in
@@ -214,8 +223,10 @@ Rules for the words:
 - Every push carries the group's id as its `thread-id`, so iOS stacks a
   group's notifications together.
 
-**How the push reaches Apple** depends on Question 2. In every option the
-server sends HTTP/2 requests to APNs with a JWT signed by a `.p8` key. If
+**How the push reaches Apple** (Question 2): the server sends HTTP/2
+requests to APNs itself, with a JWT signed by its own `.p8` key, and
+`APNS_TOPIC` (the app's bundle id, `app.abacus.ios` on the hosted server) as
+the topic. The key is read once at start and never logged. If
 APNs answers that a device token is no longer valid (status 410), the device
 row is marked gone and nothing is sent to it again.
 
@@ -365,8 +376,11 @@ notification_queue                one row per person per entry
   days are deleted by the daily job. They hold ids only.
 - **Deploy:** the migration marks every audit entry that exists as handled,
   so turning the feature on does not send a day of old changes. No row data
-  changes, so no `db:counts` step. The server needs Apple's keys
-  (Question 2).
+  changes, so no `db:counts` step. The hosted server needs `APNS_KEY`,
+  `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_TOPIC` set. `.env.selfhost.example`
+  lists them, blank, and `docs/self-hosting.md` gets a short section: what
+  they are, that they need your own Apple Developer account and your own
+  build of the app, and that without them notifications are off.
 
 ## API, phone, agent
 
@@ -436,7 +450,9 @@ the same transaction.
   one. Forgetting it fails silently: nobody is told, and no test notices
   unless someone wrote one for that path.
 
-### 2. How does a self-hosted server push to the app?
+### 2. Decided 2026-12-13: each server holds its own Apple key (A)
+
+See Status. ~~How does a self-hosted server push to the app?~~
 
 This is the biggest cost of push-only. Apple lets a server push to an app
 only with a `.p8` key from the Apple Developer team that publishes that
@@ -540,7 +556,8 @@ The ask says "in Settings". The pushes only reach the phone.
 
 ## Later
 
-- **A push relay** for self-hosted servers (Question 2, B).
+- **A push relay** for self-hosted servers using the App Store app
+  (Question 2, B). Not chosen now. It would add a second `Pusher`.
 - **One phone, several groups.** Today one install signs in to one group.
   Hearing about two groups needs the app to hold several sign-ins.
 - **A screen for one expense** in the app, so a tap opens it.
