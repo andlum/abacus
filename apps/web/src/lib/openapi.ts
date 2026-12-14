@@ -451,7 +451,7 @@ export const openapi = {
         note: nullable({ type: "string", description: "What it was for." }),
         businessUseBp: { type: "integer", minimum: 1, maximum: 10000, description: "How much of it was for the business, in basis points; 10000 is all of it. `totalCents` stays the whole amount: what a business owes back, and a year's totals, count this part." },
         useBasis: nullable({ type: "string", description: "The reason for a share below 100%. Null at 100%." }),
-        totalCents: nullable({ ...cents, description: "Null while a recurring bill waits for its amount." }),
+        totalCents: nullable({ ...cents, description: "Null while a recurring bill waits for its amount, and on one voided while it waited." }),
         payerId: uuid,
         status: { type: "string", enum: [...EXPENSE_STATUSES] },
         source: { type: "string", enum: [...EXPENSE_SOURCES] },

@@ -1,0 +1,2 @@
+ALTER TABLE "expense" DROP CONSTRAINT "expense_total_present";--> statement-breakpoint
+ALTER TABLE "expense" ADD CONSTRAINT "expense_total_present" CHECK ("expense"."status" in ('needs_amount', 'void') or "expense"."total_cents" is not null);

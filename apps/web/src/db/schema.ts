@@ -629,7 +629,7 @@ export const expense = pgTable(
     check("expense_total", sql`${t.totalCents} is null or ${t.totalCents} > 0`),
     check("expense_business_use", sql`${t.businessUseBp} between 1 and 10000`),
     check("expense_use_basis", sql`${t.businessUseBp} = 10000 or length(trim(${t.useBasis})) > 0`),
-    check("expense_total_present", sql`${t.status} = 'needs_amount' or ${t.totalCents} is not null`),
+    check("expense_total_present", sql`${t.status} in ('needs_amount', 'void') or ${t.totalCents} is not null`),
     check("expense_template_period", sql`(${t.templateLineageId} is null) = (${t.period} is null)`),
     // One live expense per recurring cost per period: makes posting safe to repeat.
     uniqueIndex("expense_one_live_per_period")
