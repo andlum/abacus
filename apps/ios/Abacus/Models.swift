@@ -29,6 +29,17 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     let archived: Bool
 }
 
+// POST /sign-in: the web app's email and password, for a device token.
+struct SignInRequest: Encodable, Sendable {
+    let email: String
+    let password: String
+    let device: String
+}
+
+struct SignInResult: Decodable, Sendable {
+    let token: String
+}
+
 struct Me: Codable, Sendable {
     struct Person: Codable, Sendable { let id: String; let displayName: String; let email: String }
     struct Household: Codable, Sendable { let id: String; let name: String; let kind: String; let timezone: String }

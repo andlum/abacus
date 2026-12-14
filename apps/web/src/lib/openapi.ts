@@ -40,11 +40,40 @@ export const openapi = {
     description:
       "Shared costs for a household. Money is integer cents; dates are YYYY-MM-DD in the household's timezone. " +
       "The server computes every split: clients show `shares` and previews, and never work a split out themselves. " +
-      "Sign in with a token made under Settings → Devices, sent as `Authorization: Bearer abk_...`.",
+      "Every route but `/sign-in` needs a token, sent as `Authorization: Bearer abk_...`: one from `/sign-in`, " +
+      "which takes the web app's email and password, or one made under Settings → Devices.",
   },
   servers: [{ url: "/api/v1" }],
   security: [{ token: [] }],
   paths: {
+    "/sign-in": {
+      post: {
+        operationId: "signIn",
+        summary: "Sign a device in with the web app's email and password, for a device token",
+        description:
+          "Needs no token. The token it answers with acts for the person in their default group, " +
+          "is listed under Settings → Devices like any other, and is shown only this once. " +
+          "Five tries a minute from one client, and five at one email.",
+        security: [],
+        requestBody: {
+          required: true,
+          ...json(
+            object({
+              email: { type: "string" },
+              password: { type: "string" },
+              device: { type: "string", description: "A name for the device, shown under Settings → Devices." },
+            }),
+          ),
+        },
+        responses: {
+          "201": ok("The device token", object({ token: { type: "string", description: "`abk_...`; send it as `Authorization: Bearer`." } })),
+          "400": failures["400"],
+          "401": error("The email and password don't match an account. An unknown email reads the same."),
+          "403": error("The email address isn't confirmed yet, or the account isn't in a group."),
+          "429": error("Too many tries; the `retry-after` header says how many seconds to wait."),
+        },
+      },
+    },
     "/me": {
       get: {
         operationId: "getMe",

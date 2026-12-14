@@ -9,7 +9,7 @@ enum APIError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .signedOut: "This device was disconnected. Sign in again with a new token."
+        case .signedOut: "This device was signed out. Sign in again."
         case .notFound(let message), .refused(let message): message
         case .server(let status): "The server had a problem (\(status)). Try again."
         }
@@ -21,7 +21,14 @@ enum APIError: LocalizedError {
 // comes back.
 struct APIClient: Sendable {
     let baseURL: URL
+    // Empty only for signing in, the one call made before there is a token.
     let token: String
+
+    // Trades the web app's email and password for a device token.
+    static func signIn(baseURL: URL, _ form: SignInRequest) async throws -> String {
+        let result: SignInResult = try await APIClient(baseURL: baseURL, token: "").post("sign-in", form)
+        return result.token
+    }
 
     func me() async throws -> Me { try await get("me") }
     func balance() async throws -> Balance { try await get("balance") }
@@ -62,7 +69,7 @@ struct APIClient: Sendable {
         if !query.isEmpty { url.append(queryItems: query) }
         var req = URLRequest(url: url)
         req.httpMethod = method
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         return req
     }
@@ -73,7 +80,8 @@ struct APIClient: Sendable {
         let message = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error
         switch status {
         case 200..<300: return try JSONDecoder().decode(T.self, from: data)
-        case 401: throw APIError.signedOut
+        // Without a token, a 401 is a wrong password, not a lost sign-in.
+        case 401 where !token.isEmpty: throw APIError.signedOut
         case 404: throw APIError.notFound(message ?? "Not found.")
         case 400..<500: throw APIError.refused(message ?? "The server refused that.")
         default: throw APIError.server(status)

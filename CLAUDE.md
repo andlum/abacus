@@ -91,7 +91,10 @@ migration or an API shape.
   abk_...` (`src/lib/api-tokens.ts`; only a hash is stored) and turns
   `ApiError` into its status and `UserError` into a 400. Routes call the same
   `src/lib` functions the server actions do. Tokens are made and revoked
-  under Settings → Devices and act with their member's full rights.
+  under Settings → Devices and act with their member's full rights. The one
+  route without a token is `POST /api/v1/sign-in` (`openRoute()`), which
+  trades the web's email and password for a token
+  (`src/lib/device-sign-in.ts`), five tries a minute per client and per email.
 - **The API spec** is `src/lib/openapi.ts`, served at `/api/v1/openapi.json`.
   `openapi.test.ts` fails if a route is missing from the spec or answers in a
   shape the spec doesn't describe, so a new or changed route changes the spec

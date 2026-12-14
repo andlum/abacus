@@ -57,17 +57,34 @@ export function route<P = Record<string, never>>(handler: Handler<P>) {
       const out = await handler(ctx, req, ((await context?.params) ?? {}) as P);
       return out instanceof Response ? out : Response.json(out);
     } catch (e) {
-      if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });
-      if (e instanceof UserError) return Response.json({ error: e.message }, { status: 400 });
-      // An id in the body that is not one, which Postgres refused to read.
-      if (isMalformedInput(e)) {
-        console.warn(e);
-        return Response.json({ error: "a value in the request is not valid" }, { status: 400 });
-      }
-      console.error(e);
-      return Response.json({ error: "something went wrong" }, { status: 500 });
+      return errorResponse(e);
     }
   };
+}
+
+// The same, for the one route that runs before there is a token: signing a
+// device in (api/v1/sign-in). No authentication, the same error answers.
+export function openRoute(handler: (req: Request) => Promise<Response | unknown>) {
+  return async (req: Request): Promise<Response> => {
+    try {
+      const out = await handler(req);
+      return out instanceof Response ? out : Response.json(out);
+    } catch (e) {
+      return errorResponse(e);
+    }
+  };
+}
+
+function errorResponse(e: unknown): Response {
+  if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });
+  if (e instanceof UserError) return Response.json({ error: e.message }, { status: 400 });
+  // An id in the body that is not one, which Postgres refused to read.
+  if (isMalformedInput(e)) {
+    console.warn(e);
+    return Response.json({ error: "a value in the request is not valid" }, { status: 400 });
+  }
+  console.error(e);
+  return Response.json({ error: "something went wrong" }, { status: 500 });
 }
 
 export const created = (body: unknown) => Response.json(body, { status: 201 });
