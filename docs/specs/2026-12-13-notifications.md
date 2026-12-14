@@ -2,9 +2,15 @@
 
 ## Status
 
-**Open, 2026-12-13.** One question waits for the owner. Nothing is built.
+**Decided 2026-12-13.** No question is open. Nothing is built.
 
 Decisions:
+
+- **Question 6, 2026-12-13: the switches live on the phone only.** "Phone
+  only". This went against the recommendation (the phone, plus a read-only
+  section in web Settings). The app's Notifications screen is the only
+  place that shows or changes them. Web Settings does not change, and the
+  web app has no notifications page.
 
 - **Question 5, 2026-12-13: your own agent's changes reach you.** "Yes,
   notify me". As recommended. A change made through one of your agent
@@ -67,7 +73,7 @@ Decided by the owner while the Inbox was specced
   has to act on. A notification only says that something happened. The two
   share no table, no code and no button.
 - **Each person chooses for themselves, in Settings.** "Controlled for each
-  individual in settings."
+  individual in settings." Those settings are in the phone app (Question 6).
 - **Off until a person turns it on.** A new charge is announced only to
   "people who turned it on".
 - **A recurring cost on the default split is a new charge like any other.**
@@ -252,8 +258,8 @@ Today the app has no push code. It needs:
 - **A Notifications screen**, the four switches with one line each, reached
   from a gear in the toolbar beside Sign out. It reads and saves through
   `GET` and `PUT /api/v1/notifications/preferences`. It says at the top:
-  "Only you see these. They are for Home." Where else the switches appear is
-  Question 6.
+  "Only you see these. They are for Home." This is the only place the
+  switches appear (Question 6); web Settings has nothing about them.
 - **"This server can't send notifications"** in place of the switches when
   the server has no Apple key. The preferences route says whether it can.
 - **Saying it has been seen.** Whenever the app comes to the front, it
@@ -363,7 +369,7 @@ export type NotifyEvent =
 // Called by features, inside the transaction that makes the change.
 notify(tx, householdId, event): Promise<void>
 
-// The phone's routes (and a web page, if Question 6 goes that way).
+// The phone's routes. The web app does not call them (Question 6).
 preferences(db, me): Promise<{ on: Record<Switch, boolean>; phones: number; canPush: boolean }>
 savePreferences(db, me, next): Promise<void>        // writes nothing if nothing changed
 
@@ -544,8 +550,9 @@ Written first, against PGlite:
   in the same transaction. Signing out does too.
 - A save that changes nothing writes no preference row and no audit entry.
 - `openapi.test.ts` covers the four new routes.
-- There is no Playwright story: the web app does not change unless Question
-  6 adds a page. The phone's side is checked by hand on a real device, since
+- There is no Playwright story: the web app's pages do not change
+  (Question 6), so `e2e/household.spec.ts` stays as it is. The phone's
+  side is checked by hand on a real device, since
   a simulator cannot get a push from APNs.
 
 ## Questions
@@ -634,16 +641,19 @@ work is never reported to you.
   you don't. *Cost:* something done for you that you did not watch is never
   reported to you. You'd see it only in Activity or the Ledger.
 
-### 6. Where do the switches live?
+### 6. Decided 2026-12-13: on the phone only (B)
+
+See Status. This went against the recommendation. ~~Where do the switches
+live?~~
 
 The ask says "in Settings". The pushes only reach the phone.
 
-- **A, on the phone, and read-only on the web (recommended).** The
+- **A, on the phone, and read-only on the web (was recommended).** The
   Notifications screen in the app sets them. Web Settings gets a short
   Notifications section that shows what is on and how many phones get them,
   and says "Change these in the Clementine app". *Cost:* two places show the
   same thing; only one changes it.
-- **B, on the phone only.** *Cost:* someone looking in web Settings finds
+- **B, on the phone only (chosen).** *Cost:* someone looking in web Settings finds
   nothing about notifications.
 - **C, both can change them.** *Cost:* a web page that turns on notifications
   for someone who has no phone registered does nothing, and must say so.
