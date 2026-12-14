@@ -2,9 +2,15 @@
 
 ## Status
 
-**Open, 2026-12-13.** Two questions wait for the owner. Nothing is built.
+**Open, 2026-12-13.** One question waits for the owner. Nothing is built.
 
 Decisions:
+
+- **Question 5, 2026-12-13: your own agent's changes reach you.** "Yes,
+  notify me". As recommended. A change made through one of your agent
+  tokens counts as someone else's, under the normal switches: "Your agent
+  added Hardware store: $35.00, your share $17.50". Only a change you make
+  yourself, in the web app or the phone, is left out.
 
 - **Question 4, 2026-12-13: show amounts.** "Show amounts". As recommended.
   A push about one change shows the description, the total and your own
@@ -52,7 +58,7 @@ Decisions:
   notification for 'what my agents do'." An agent can only add, edit and
   void expenses (`add_expense`, `edit_expense`, `void_expense` in
   `mcp.ts`), so the other switches already cover everything it does. Whether
-  your own agent's changes reach you is still open (Question 5).
+  your own agent's changes reach you: they do (Question 5).
 
 Decided by the owner while the Inbox was specced
 (`docs/specs/2026-12-13-inbox.md`):
@@ -146,8 +152,10 @@ notification says "Sam's agent added…".
 
 **Who never gets a notification:**
 
-- The person who made the change in the app. Whether a change made by your
-  own agent counts as yours is Question 5.
+- The person who made the change themselves, in the web app or the phone.
+  A change made through their own agent token does reach them (Question 5):
+  the event's `by` has `tokenId` set, and the recipients check lets it
+  through.
 - Anyone who has not joined the group: an invited email with no accepted
   invitation (`auth_user_id` is null, or `invite_cancelled_at` is set).
 - Anyone removed from the group.
@@ -515,6 +523,8 @@ Written first, against PGlite:
   they turned on new expenses, and adds nothing to the Inbox.
 - A waiting bill posting writes no event; entering its amount writes one.
 - The actor hears nothing about their own change.
+- Alex's own agent adds an expense: Alex, with "New expenses" on, gets
+  "Your agent added…". Sam gets "Alex's agent added…".
 - An agent's change answers to the same switch and says "Sam's agent".
 - A payment from Sam to Alex, recorded by Sam, reaches Alex and nobody else
   in a three-person group.
@@ -607,13 +617,15 @@ the default is "always".
 - **C, only that something changed.** "1 change in Home." *Cost:* every push
   needs opening to be useful.
 
-### 5. When your own agent changes something, do you hear about it?
+### 5. Decided 2026-12-13: your agent's changes reach you (A)
+
+See Status. ~~When your own agent changes something, do you hear about it?~~
 
 The "What my agents do" switch is gone. An agent acts as its member, and
 you never hear about your own changes. So without a rule, your own agent's
 work is never reported to you.
 
-- **A, your agent's changes count as someone else's (recommended).** They go
+- **A, your agent's changes count as someone else's (chosen).** They go
   through the normal switches: with "New expenses" on, your agent's add
   reaches you as "Your agent added Groceries…". *Cost:* an agent logging
   receipts all day sends pushes about work you asked for. Question 3's one
