@@ -113,7 +113,7 @@ describe("an every-group token while its person is in one group", () => {
   it("offers list_groups and a group argument on every other tool", async () => {
     const all = await tools();
     expect(all.map((t) => t.name).sort()).toEqual(
-      ["add_expense", "edit_expense", "get_balance", "get_context", "list_attention", "list_expenses", "list_groups", "preview_split", "void_expense"],
+      ["add_expense", "edit_expense", "get_balance", "get_context", "list_attention", "list_expenses", "list_groups", "list_inbox", "preview_split", "void_expense"],
     );
     for (const t of all.filter((t) => t.name !== "list_groups")) expect(Object.keys(t.inputSchema.properties ?? {}), t.name).toContain("group");
     expect(await ok("list_groups")).toEqual({

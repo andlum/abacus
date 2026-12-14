@@ -11,7 +11,7 @@ import { account, bankConnection, bankTransaction, cardPayment, expense, member,
 import type { Db } from "../db/types.ts";
 import { accountLabel } from "./accounts.ts";
 import { writeAudit, type Actor } from "./audit.ts";
-import { createExpense, isLive } from "./expenses.ts";
+import { createExpense, isLive, resolveWaiting } from "./expenses.ts";
 
 export function paymentDescription(a: Pick<Account, "name" | "lastFour">): string {
   return `Card payment · ${accountLabel(a).replace(" ··", " ")}`;
@@ -88,6 +88,7 @@ export async function setStillShared(tx: Db, p: CardPayment, total: number, ctx:
   if (live && live.totalCents === total) return live;
   if (live && total === 0) {
     await tx.update(expense).set({ status: "void" }).where(eq(expense.id, live.id));
+    await resolveWaiting(tx, live);
     await tx.update(cardPayment).set({ expenseId: null }).where(eq(cardPayment.id, p.id));
     await writeAudit(tx, {
       householdId: p.householdId,

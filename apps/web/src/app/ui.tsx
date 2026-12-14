@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Plus } from "lucide-react";
+import { ArrowLeftRight, LogOut, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DEFAULT_CATEGORY, type Account, type Category, type Household, type Member } from "@/db/schema";
@@ -11,7 +11,10 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { formatCents } from "@abacus/core/money";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getDb } from "@/db/client";
+import { read as readInbox } from "@/lib/inbox";
 import { GroupSwitcher } from "./group-switcher";
+import { InboxButton } from "./inbox/inbox-button";
 import { ClementineLogo } from "./logo";
 import { MainNav } from "./main-nav";
 import { ThemeSwitch } from "./theme-switch";
@@ -31,6 +34,7 @@ export async function Shell(props: {
   children: ReactNode;
 }) {
   const { groups, invitations } = await requireGroups();
+  const inbox = await readInbox(getDb(), props.me);
   const canPay = (props.members ?? []).filter((m) => countsOn(m, props.today)).length > 1;
   return (
     <>
@@ -42,16 +46,23 @@ export async function Shell(props: {
           <GroupSwitcher groups={groups} currentId={props.home.id} />
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground sm:gap-3">
+          <InboxButton view={inbox} />
           <span className="whitespace-nowrap">
             {props.me.displayName}
             <span className="hidden sm:inline"> · {props.today}</span>
           </span>
           {devAuthEnabled() ? (
-            <LinkButton href="/dev-sign-in" variant="outline" size="sm">
-              switch person
+            <LinkButton href="/dev-sign-in" variant="outline" size="sm" className="max-sm:px-2">
+              <Users className="sm:hidden" aria-hidden="true" />
+              <span className="max-sm:sr-only">switch person</span>
             </LinkButton>
           ) : (
-            <SignOutButton />
+            // An icon on a phone, where the header also holds the Inbox and
+            // the add buttons and the group's name needs the room.
+            <SignOutButton>
+              <LogOut className="sm:hidden" aria-hidden="true" />
+              <span className="max-sm:sr-only">sign out</span>
+            </SignOutButton>
           )}
           {/* On a phone the nav scrolls, so the add buttons live up here where they are always visible. */}
           {canPay && (

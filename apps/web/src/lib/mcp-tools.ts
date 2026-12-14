@@ -20,6 +20,7 @@ import type { Db } from "../db/types.ts";
 import { expenseJson, memberJson, memberId, type Body } from "./api.ts";
 import { listAttention } from "./attention.ts";
 import { getBalance } from "./balance.ts";
+import { read as readInbox } from "./inbox/index.ts";
 import { getOwedBack } from "./owed-back.ts";
 import { listAccounts } from "./accounts.ts";
 import { listCategories } from "./categories.ts";
@@ -346,6 +347,25 @@ export function registerReadTools(server: McpServer, ctx: McpContext) {
         onDefault: a.onDefault,
         count: a.count,
       });
+    }),
+  );
+
+  server.registerTool(
+    "list_inbox",
+    {
+      title: "Inbox",
+      description:
+        "What needs the token's member to act, oldest first: bills waiting for their amount, expenses whose split " +
+        "could not be worked out, and a bank login to sign in to again. Each task has a title, a detail and one " +
+        "link (a path in the web app) to the way out. Agents cannot clear them: a person acts in the app, and " +
+        "the task goes when it is dealt with. state is quiet when there are none. " +
+        at.about,
+      inputSchema: z.strictObject({ ...at.shape }),
+      annotations: READ_ONLY,
+    },
+    safely("list_inbox", async (args: { group?: string }) => {
+      const g = at.pick(args.group);
+      return at.named(g, { ...(await readInbox(db, g.me)) });
     }),
   );
 

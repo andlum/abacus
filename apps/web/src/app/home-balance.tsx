@@ -51,7 +51,7 @@ export function HomeBalance({ ctx, balance, owedBack, notCounted }: HomeBalanceP
       </div>
       {notCounted > 0 && (
         <p className="note m-0">
-          Not counted yet: {notCounted === 1 ? "1 expense" : `${notCounted} expenses`} waiting in To do.
+          Not counted yet: {notCounted === 1 ? "1 expense" : `${notCounted} expenses`} waiting in your <Link href="/?inbox=open">Inbox</Link>.
         </p>
       )}
       {owedBack?.members.some((m) => m.personalPaidCents > 0) && (

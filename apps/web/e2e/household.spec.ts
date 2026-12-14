@@ -5,6 +5,17 @@ import { expect, test, type Page } from "@playwright/test";
 // state the previous one left.
 test.describe.configure({ mode: "serial" });
 
+// The Inbox button is a client component: a click that lands before the page
+// hydrates does nothing, so click until the panel opens.
+async function openInbox(page: Page, name: string) {
+  const inbox = page.getByRole("dialog", { name: "Inbox" });
+  await expect(async () => {
+    await page.getByRole("button", { name }).click();
+    await expect(inbox).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return inbox;
+}
+
 async function signIn(page: Page, who: "Alex" | "Sam", today: string) {
   await page.goto("/dev-sign-in");
   await page.getByLabel(/Pretend today is/).fill(today);
@@ -98,26 +109,33 @@ test("a bill whose amount varies waits for its amount", async ({ page }) => {
   await expect(page.getByRole("row").filter({ hasText: "Utilities" })).toContainText("varies");
 
   await signIn(page, "Sam", "2027-03-15");
-  const todo = page.getByRole("region", { name: "To do" });
-  await expect(todo.getByRole("region", { name: "Bills waiting for an amount" })).toContainText("Utilities, due 15 Mar");
   // Not in the balance until the amount is known.
   await expect(headline(page)).toHaveText("Sam owes Alex $1,000.00");
   await expect(page.getByRole("region", { name: "Balance" })).toContainText("Not counted yet: 1 expense");
-
-  await todo.getByLabel("Amount of this bill").fill("150.00");
-  await todo.getByRole("button", { name: "Enter amount" }).click();
+  // Home has no To do card; the waiting bill is in the Inbox, on every page.
+  await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0);
+  await page.goto("/activity");
+  const inbox = await openInbox(page, "Inbox, 1 need you");
+  await expect(inbox).toContainText("Utilities is waiting for its amount");
+  await expect(inbox).toContainText("Due 15 Mar 2027");
+  await inbox.getByRole("link", { name: "Enter amount" }).click();
+  await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
+  await page.getByLabel("Amount of this bill").fill("150.00");
+  await page.getByRole("button", { name: "Enter amount" }).click();
   await expect(page.getByLabel("Amount of this bill")).toHaveCount(0);
+  // The badge is gone: the button is Quiet.
+  await expect(page.getByRole("button", { name: "Inbox", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /need you/ })).toHaveCount(0);
+  await page.goto("/");
   await expect(headline(page)).toHaveText("Sam owes Alex $925.00");
   await expect(page.getByRole("region", { name: "Balance" })).not.toContainText("Not counted yet");
-  // With nothing left to do the card goes, and the bill is in the Ledger below.
-  await expect(todo).toHaveCount(0);
   const ledger = page.getByRole("region", { name: "Ledger" });
   await expect(ledger).toContainText("Last 30 days:");
   await expect(ledger.getByRole("row").filter({ hasText: "Utilities" })).toContainText("$150.00");
 
-  // The old pages send people to Home.
+  // The old pages send people to Home, and the attention page to the Inbox.
   await page.goto("/attention");
-  await expect(page).toHaveURL(/\/#to-do$/);
+  await expect(page.getByRole("dialog", { name: "Inbox" })).toContainText("Nothing needs you.");
   await page.goto("/balance");
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
 });
@@ -335,19 +353,25 @@ test("a bill that cannot be split shows the fix before it is saved", async ({ pa
   await expect(page.getByRole("row").filter({ hasText: 'Recurring cost "Utilities"' })).toContainText("1 Apr");
 
   await signIn(page, "Sam", "2027-04-15");
-  // The Ledger below lists the bill too, with its own amount box.
-  const todo = page.getByRole("region", { name: "To do" });
-  await todo.getByLabel("Amount of this bill").fill("150.00");
-  await todo.getByRole("button", { name: "Enter amount" }).click();
+  // The Ledger lists the waiting bill with its own amount box.
+  const ledger = page.getByRole("region", { name: "Ledger" });
+  // The table row and the phone card both hold one; only one is shown.
+  await ledger.getByLabel("Amount of this bill").locator("visible=true").fill("150.00");
+  await ledger.getByRole("button", { name: "Enter amount" }).locator("visible=true").click();
 
-  const stuck = todo.getByRole("listitem").filter({ hasText: "Utilities" });
-  await expect(stuck.getByRole("region", { name: "Split preview" })).toContainText("It could not be split");
-  await expect(stuck.getByRole("link", { name: "Add a lasting rule" })).toHaveAttribute("href", /cover=template%3A/);
-  await stuck.getByText("Pick a split for this one").click();
-  await stuck.getByLabel("How to split").selectOption({ label: "Evenly" });
-  await expect(stuck.getByRole("region", { name: "Split preview" })).toContainText("Alex will owe Sam $75.00 for this.");
-  await stuck.getByRole("button", { name: "Split it now" }).click();
-  await expect(todo.getByRole("listitem").filter({ hasText: "Utilities" })).toHaveCount(0);
+  // The amount is more than Sam's fixed 200.00 can cover, so the bill is
+  // left unsplit: still one task in the Inbox, now about the split.
+  const inbox = await openInbox(page, "Inbox, 1 need you");
+  await expect(inbox).toContainText("Utilities could not be split");
+  // The task leads to the expense's own page, where picking a split fixes it
+  // and the task goes.
+  await inbox.getByRole("link", { name: "Fix the split" }).click();
+  const fix = page.getByRole("region", { name: "Fix the split" });
+  await fix.getByText("Pick a split for this one").click();
+  await fix.getByLabel("How to split").selectOption({ label: "Evenly" });
+  await expect(fix.getByRole("region", { name: "Split preview" })).toContainText("Alex will owe Sam $75.00 for this.");
+  await fix.getByRole("button", { name: "Split it now" }).click();
+  await expect(page.getByRole("button", { name: "Inbox", exact: true })).toBeVisible();
 });
 
 test("a device connected in Settings can use the API, until it is disconnected", async ({ page, request }) => {

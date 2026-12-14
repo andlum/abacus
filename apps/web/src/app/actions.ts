@@ -185,6 +185,8 @@ export async function enterAmountAction(_: ActionState, form: FormData): Promise
   });
 }
 
+// Splits an expense that could not be split, by the rules and incomes in
+// force today, or by a split picked for it. Used on the expense's own page.
 export async function fixUnassignedAction(_: ActionState, form: FormData): Promise<ActionState> {
   return attempt(async ({ me, db, members, today }) => {
     await fixUnassigned(db, me, field(form, "expenseId"), today, readRule(form, "rule_", members) ?? undefined);
@@ -222,12 +224,12 @@ export async function endRecurring(_: ActionState, form: FormData): Promise<Acti
 }
 
 // One month from before the cost started. A cost whose amount varies lands
-// in the to-do list on Home, where the amount is entered.
+// on its own page, where the amount is entered.
 export async function enterEarlierRecurring(_: ActionState, form: FormData): Promise<ActionState> {
   return attempt(async ({ me, db, today }) => {
     const row = await postEarlier(db, me, field(form, "lineageId"), field(form, "month"), today);
     // The list from that date back, so the month just entered is at the top.
-    return row.status === "needs_amount" ? "/#to-do" : `/?to=${row.date}`;
+    return row.status === "needs_amount" ? `/expenses/${row.id}` : `/?to=${row.date}`;
   });
 }
 

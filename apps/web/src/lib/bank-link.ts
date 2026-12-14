@@ -10,7 +10,8 @@ import { account, bankConnection, bankTransaction, type Account, type Member } f
 import type { Db } from "../db/types.ts";
 import { UserError } from "@abacus/core/errors";
 import { writeAudit } from "./audit.ts";
-import { markNeedsRelink, syncConnection, type BankDeps, type ToSort } from "./bank.ts";
+import { markNeedsRelink, relinkKey, syncConnection, type BankDeps, type ToSort } from "./bank.ts";
+import { resolve } from "./inbox/index.ts";
 import { e2eBankRuntime } from "./e2e-plaid.ts";
 import { isUuid } from "./ids.ts";
 import { bankConfig, plaidClient, RELINK_CODES, verifyPlaidWebhook, webhookKeyCache, type PlaidWebhookKey } from "./plaid.ts";
@@ -100,6 +101,7 @@ export async function finishRelink(db: Db, bank: BankDeps, actor: Member, connec
       .where(and(eq(bankConnection.id, connection.id), eq(bankConnection.status, "needs_relink")))
       .returning({ id: bankConnection.id });
     if (changed.length > 0) {
+      await resolve(tx, actor.householdId, relinkKey(connection.id));
       await writeAudit(tx, {
         householdId: actor.householdId,
         actor: { kind: "member", memberId: actor.id },
