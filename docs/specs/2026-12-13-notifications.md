@@ -2,9 +2,14 @@
 
 ## Status
 
-**Open, 2026-12-13.** Three questions wait for the owner. Nothing is built.
+**Open, 2026-12-13.** Two questions wait for the owner. Nothing is built.
 
 Decisions:
+
+- **Question 4, 2026-12-13: show amounts.** "Show amounts". As recommended.
+  A push about one change shows the description, the total and your own
+  share: "Sam added Groceries: $120.00, your share $60.00". A payment to you
+  shows its amount. A summary names expenses without amounts, so it fits.
 
 - **2026-12-13: at most one Clementine notification at a time.** "There can
   at most be one notification from Clementine at once. If there are multiple,
@@ -291,8 +296,9 @@ Rules for the words:
   the Activity page say the same thing. The module has its own sentences
   for its five kinds, because it has events, not audit entries. Amounts are
   formatted with `@abacus/core/money`.
-- **What the push shows** is Question 4. A push is read on the lock screen,
-  where anyone holding the phone can see it.
+- **Amounts show** (Question 4): one change gives the description, the
+  total and your own share. A payment to you gives its amount. A summary
+  names expenses without amounts.
 - **An import is one line**: "Sam imported 40 expenses".
 - Every push carries `apns-collapse-id: clementine`, so iOS shows only the
   newest. One phone sign-in is one group, so one id per phone is enough.
@@ -582,13 +588,15 @@ See Status. ~~When should a push be sent?~~
 - **C, a short window, like 5 minutes.** *Cost:* "Sam paid you" is 5 minutes
   late, and the summary is longer.
 
-### 4. What should the push show?
+### 4. Decided 2026-12-13: show amounts (A)
+
+See Status. ~~What should the push show?~~
 
 A push is shown on the lock screen. Anyone holding or near the phone can
 read it. iOS lets each person choose "Show previews: when unlocked", but
 the default is "always".
 
-- **A, the description, the total and your own share (recommended).**
+- **A, the description, the total and your own share (chosen).**
   "Sam added Groceries: $120.00, your share $60.00." The person can tell
   from the lock screen whether it matters. *Cost:* amounts show on a locked
   phone. Under a split by income, the total and your share together show the
@@ -669,7 +677,10 @@ The ask says "in Settings". The pushes only reach the phone.
   than an hour; that is not in this spec.
 - **The Apple key expires or is revoked.** Every push fails with 403. The
   server log says so; nothing on screen does.
-- **Amounts on a locked phone.** Question 4.
+- **Amounts on a locked phone** (Question 4). Anyone near the phone can read
+  what Sam spent and Alex's share. Under a split by income, the total and the
+  share together show the ratio between partners. The escape is iOS's own
+  "Show previews: when unlocked", which the app does not set for anyone.
 - **A notification swiped away still counts.** iOS does not tell the app
   when a person dismisses a notification without opening the app. So the
   next push still sums up what they swiped away: "5 changes", when they
