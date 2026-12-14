@@ -153,6 +153,14 @@ describe("a bill waiting for its amount", () => {
     expect(await open()).toHaveLength(0);
   });
 
+  it("is resolved by voiding the bill", async () => {
+    const b = await waiting();
+    expect((await read(w.db, w.alex)).tasks.map((t) => t.kind)).toEqual(["bill_needs_amount"]);
+    await voidExpense(w.db, w.alex, b.id);
+    expect(await read(w.db, w.alex)).toMatchObject({ tasks: [], count: 0, state: "quiet" });
+    expect(await read(w.db, w.sam)).toMatchObject({ tasks: [], count: 0 });
+  });
+
   it("is resolved by bank matching", async () => {
     await connect();
     const b = await waiting();
@@ -253,8 +261,8 @@ describe("the match test", () => {
     await postDue(w.db, w.householdId, TODAY);
     const byName = async (n: string) => (await w.db.select().from(expense).where(and(eq(expense.description, n), eq(expense.status, "needs_amount"))))[0]!;
     // Electricity and Water: entered directly. Gas and Internet stay waiting.
-    // (Voiding or editing a bill that still has no amount fails on the
-    // table's expense_total_present check, before the Inbox is touched.)
+    // (Editing a bill that still has no amount fails on the table's
+    // expense_total_present check, before the Inbox is touched.)
     await enterAmount(w.db, w.sam, (await byName("Electricity")).id, 8000);
     await enterAmount(w.db, w.sam, (await byName("Water")).id, 3000);
     // Manual expenses that cannot be split: one fixed, one voided, one edited, one left.

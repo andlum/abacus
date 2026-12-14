@@ -156,6 +156,20 @@ describe("postDue", () => {
     expect(await postDue(w.db, w.householdId, "2026-10-02")).toEqual([]);
   });
 
+  it("voids a bill waiting for its amount, keeps it without one, and does not re-create it", async () => {
+    await electricity();
+    const [waiting] = await postDue(w.db, w.householdId, "2026-10-20");
+    await voidExpense(w.db, w.alex, waiting!.id);
+
+    const [row] = await w.db.select().from(expense).where(eq(expense.id, waiting!.id));
+    expect(row).toMatchObject({ status: "void", totalCents: null });
+    expect(await w.db.select().from(expenseShare).where(eq(expenseShare.expenseId, waiting!.id))).toEqual([]);
+    const [entry] = await recentAudit(w.db, w.householdId, 1);
+    expect(entry).toMatchObject({ action: "expense.voided", detail: { was: "needs_amount" } });
+    expect((await listAttention(w.db, w.householdId, "2026-10-21")).needsAmount).toEqual([]);
+    expect(await postDue(w.db, w.householdId, "2026-10-21")).toEqual([]);
+  });
+
   it("uses the amount in force on the due date", async () => {
     const t = await rent();
     await editTemplate(w.db, w.alex, t.lineageId, { amountCents: 210000 }, "2026-11-01", "2026-10-02");
