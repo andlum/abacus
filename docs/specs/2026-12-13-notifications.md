@@ -12,6 +12,12 @@ Decisions:
   stage 1, push later). Notifications reach a person only through the iOS
   app. Someone without the app gets none. The email, its "Turn it off" link
   and the `/go/<group>` links leave the spec.
+- **2026-12-13: a push needs the app and the person's say-so.** "They only
+  get pushed if the app is installed and the notification settings are
+  enabled." A person gets a notification only if the Clementine app is
+  installed and signed in on their phone, they turned the switch on, and iOS
+  allows Clementine's notifications. This is what sections 1 and 3 already
+  say. How the push gets to the phone is still Question 2.
 - **2026-12-13: no "What my agents do" switch.** "I don't think we need a
   notification for 'what my agents do'." An agent can only add, edit and
   void expenses (`add_expense`, `edit_expense`, `void_expense` in
@@ -461,7 +467,19 @@ self-hosted server does not.
   self-hosters; notifications are a hosted feature. *Cost:* a feature that
   self-hosting cannot have, in an app whose pitch includes self-hosting.
 
-A now and B later are compatible: B adds a second `Pusher`.
+- **D, the app checks for itself, with no Apple key.** Nothing is pushed
+  from outside. iOS wakes the app in the background now and then
+  (`BGAppRefreshTask`). The app asks its server what is queued for it
+  (`GET /api/v1/notifications/pending`) and shows each one as a local
+  notification. The queue and the sweep stay the same; only the last step
+  changes. It works on every self-hosted server with no setup. *Cost:* iOS,
+  not the app, decides when it wakes. That is often hours apart and depends
+  on how much the person uses the app. It stops entirely if they swipe the
+  app away in the app switcher, until they open it again. "Sam paid you" may
+  arrive in the evening, or not until the app is opened.
+
+A now and B later are compatible: B adds a second `Pusher`. D can sit beside
+A as the fallback for a server with no Apple key.
 
 ### 3. When should a push be sent?
 
@@ -569,8 +587,9 @@ The ask says "in Settings". The pushes only reach the phone.
 - That a device token is one group is from `api-tokens.ts` (a token stores
   one `memberId` and `householdId`).
 - The APNs facts (`.p8` keys, HTTP/2, 410 for a dead token, sandbox and
-  production hosts, a simulator not receiving real pushes) and the relay
-  pattern are from general knowledge, not checked against Apple's current
+  production hosts, a simulator not receiving real pushes), the relay
+  pattern, and how often iOS runs `BGAppRefreshTask` are from general
+  knowledge, not checked against Apple's current
   documents. Whether the iOS app is on the App Store or TestFlight is not
   recorded in the repo.
 - That `audit_log.at` is the transaction's start time, which matters for the
