@@ -2,9 +2,10 @@
 
 A SwiftUI app over the `/api/v1` HTTP API. It has no package dependencies.
 
-The project, target and scheme are still named `Abacus`, as are the bundle ID
-(`app.abacus.ios`) and the Keychain service, so an installed copy keeps its
-token. People see "Clementine": the home-screen name, icon and titles.
+The project, target and scheme are still named `Abacus`, as is the Keychain
+service (`app.abacus.ios`). The bundle ID is `com.satsuma.abacus`, the one the
+App Store Connect app uses. People see "Clementine": the home-screen name,
+icon and titles.
 
 What it does today:
 
@@ -62,31 +63,42 @@ kept in `UserDefaults`.
 
 ## Release to TestFlight
 
-You need a paid Apple Developer Program membership. The project has no team
-and no secrets in it, because this repository is public; you add your own in
-Xcode and keep them out of commits.
+```bash
+pnpm ios:testflight
+```
 
-1. **Pick the team.** Select the `Abacus` target → Signing & Capabilities and
-   choose your team. Xcode writes `DEVELOPMENT_TEAM` into
-   `project.pbxproj`; don't commit that line.
-2. **Check the bundle ID.** It must be one your team can register. Today it is
-   `app.abacus.ios`. If Xcode says it is taken, change
-   `PRODUCT_BUNDLE_IDENTIFIER` to one of your own (say `com.example.clementine`)
-   and keep that change local too.
-3. **Create the app record.** In App Store Connect → Apps → New App, choose
-   iOS, a name, the same bundle ID, and any SKU.
-4. **Bump the build number.** Every upload needs a higher
-   `CURRENT_PROJECT_VERSION` than the last one for the same
-   `MARKETING_VERSION` (today 0.1, build 1). Raise `MARKETING_VERSION` for a
-   new release.
-5. **Archive.** Choose "Any iOS Device (arm64)" as the run destination, then
-   Product → Archive.
-6. **Upload.** In the Organizer window that opens, pick the archive →
-   Distribute App → App Store Connect → Upload. App Store Connect takes a few
-   minutes to process it and emails you when it is ready.
-7. **Add testers.** In App Store Connect → your app → TestFlight, add
-   internal testers (people on your App Store Connect team, no review needed)
-   or an external group.
+`scripts/ios-testflight.sh` archives `origin/main` in a throwaway worktree,
+signs it, uploads it, and removes the worktree. App Store Connect takes a few
+minutes to process the build and emails you when it is ready; then add it to
+a tester group under your app → TestFlight. Internal testers (people on your
+App Store Connect team) need no review.
+
+- **Build number:** the commit count of `origin/main`, so every upload from a
+  newer `main` is higher than the last. For a second upload from the same
+  commit, pass `--build-number N` with a number above the last one.
+- **Version:** `MARKETING_VERSION` in the project (today 0.1). Raise it for a
+  new release.
+- **Check first:** `pnpm ios:testflight --dry-run` says what it would upload
+  and anything missing, and changes nothing.
+
+It needs a paid Apple Developer Program membership and an App Store Connect
+API key. This repository is public, so the team and key stay out of it: put
+them in `~/.appstoreconnect/abacus.env`,
+
+```bash
+export ABACUS_ASC_KEY_ID=...
+export ABACUS_ASC_ISSUER_ID=...
+export ABACUS_IOS_TEAM_ID=...
+```
+
+and the key file at `~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8`
+(or set `ABACUS_ASC_KEY_PATH`). The key and issuer ids are under App Store
+Connect → Users and Access → Integrations; the team id is under Membership
+details on developer.apple.com.
+
+A self-hosted fork uploads under its own bundle ID: change
+`PRODUCT_BUNDLE_IDENTIFIER` in the project and create the app in App Store
+Connect (Apps → New App) with that ID first.
 
 The upload doesn't ask about export compliance:
 `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO` is set in both build
