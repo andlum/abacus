@@ -2,9 +2,14 @@
 
 ## Status
 
-**Open, 2026-12-13.** Four questions wait for the owner. Nothing is built.
+**Open, 2026-12-13.** Three questions wait for the owner. Nothing is built.
 
 Decisions:
+
+- **Question 3, 2026-12-13: once a minute.** "Once a minute". As
+  recommended. The sender runs every minute and sends each person one push
+  per group, counting what is waiting. A bank sync that shares six card
+  purchases makes one push. There is no `pg_notify` listener.
 
 - **Question 1, 2026-12-13: features call `notify` explicitly.** "I think
   calling notify explicitly is better." "Yes, use notify". This went against
@@ -523,10 +528,12 @@ that publishes that app.
   notifications. *Cost:* iOS decides when the app wakes, often hours apart,
   and never after the app is swiped away.
 
-### 3. When should a push be sent?
+### 3. Decided 2026-12-13: once a minute (A)
+
+See Status. ~~When should a push be sent?~~
 
 - **A, once a minute: one push per person per group, counting what is
-  waiting (recommended).** A bank sync that shares six card purchases makes
+  waiting (chosen).** A bank sync that shares six card purchases makes
   one push. *Cost:* up to a minute late. A summary push names fewer details.
 - **B, one push per change, as soon as it commits.** `notify` would also
   call `pg_notify`, which Postgres delivers only on commit, and a listener
@@ -585,8 +592,8 @@ The ask says "in Settings". The pushes only reach the phone.
 
 ## Later
 
-- **Send at once** with `pg_notify` and a listener, if Question 3 goes to A
-  and a minute turns out too slow. The timer stays as a backstop.
+- **Send at once** with `pg_notify` and a listener, if a minute turns out
+  too slow (Question 3, B). The timer stays as a backstop.
 - **A push relay** for self-hosted servers using the App Store app
   (Question 2, B). Not chosen now. It would add a second `Pusher`.
 - **One phone, several groups.** Today one install signs in to one group.
