@@ -9,7 +9,7 @@ icon and titles.
 
 What it does today:
 
-- Sign in with a server address and a token.
+- Sign in with the email and password used on the web, or with a device token.
 - Show who owes whom, with the history behind it, and what needs attention on the web.
 - List every expense, newest first, loading the next page at the end of the
   list (`GET /expenses`); a month at a time under "By month". Void one with a
@@ -52,11 +52,19 @@ A real iPhone needs a development team set under Signing & Capabilities.
 
 ## Sign in
 
-1. Run the web app (`pnpm dev` in `apps/web`, or a hosted server).
-2. In the web app, open Settings → Devices and make a token. It is shown once.
-3. In the phone app, enter the server address and paste the token.
+Enter the email and password you use on the web. The app sends them to
+`POST /api/v1/sign-in`, which checks them with Better Auth as the web's
+sign-in does and answers with a device token for your default group
+(`apps/web/src/lib/device-sign-in.ts`). The app keeps only the token, never
+the password. The token is listed under Settings → Devices as "iPhone", and
+revoking it there signs the phone out.
 
-A simulator reaches a server on the Mac at `http://localhost:<port>`.
+The server field starts at the hosted Clementine (`Session.defaultServer`).
+Change it to sign in to your own; an address without `https://` gets it
+added. A simulator reaches a server on the Mac at `http://localhost:<port>`.
+
+"Use a device token instead" takes a token made under Settings → Devices,
+pasted, as before.
 
 The token is kept in the Keychain on this device only. The server address is
 kept in `UserDefaults`.
@@ -111,6 +119,6 @@ flags an upload that uses such an API without a declared reason, so add one
 there when the app starts using another.
 
 External testers need Beta App Review. The reviewer has to sign in, so the
-review notes must give a server address they can reach (not `localhost`) and
-a token for a demo group with invented data. Make the token under Settings →
-Devices and revoke it once the review is done.
+review notes must give an email and password for a demo account in a group
+with invented data, on a server they can reach (not `localhost`). Change its
+password once the review is done.

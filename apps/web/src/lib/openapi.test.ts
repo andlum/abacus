@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import * as attention from "@/app/api/v1/attention/route";
 import * as balance from "@/app/api/v1/balance/route";
 import * as expense from "@/app/api/v1/expenses/[id]/route";
@@ -17,12 +18,14 @@ import * as reimbursements from "@/app/api/v1/reimbursements/route";
 import * as settlementOne from "@/app/api/v1/settlements/[id]/route";
 import * as settlementVoid from "@/app/api/v1/settlements/[id]/void/route";
 import * as settlements from "@/app/api/v1/settlements/route";
-import { household, member } from "@/db/schema";
+import * as signIn from "@/app/api/v1/sign-in/route";
+import { authUser, household, member } from "@/db/schema";
 import { addAccount, setAccountArchived } from "./accounts";
 import { recordSettlement } from "./balance";
 import { seedCategories } from "./categories";
 import { createExpense } from "./expenses";
 import { createApiToken } from "./api-tokens";
+import { createAuth } from "./auth";
 import { openapi } from "./openapi";
 import { recordReimbursement } from "./owed-back";
 import { createTemplate } from "./templates";
@@ -271,5 +274,32 @@ describe("every answer matches the spec", () => {
       body: { fromMemberId: w.alex.id, toMemberId: w.alex.id, amountCents: 500 },
     });
     expect(res.status).toBe(400);
+  });
+
+  it("for signing a device in", async () => {
+    const g = globalThis as { __abacusAuth?: unknown };
+    const auth = createAuth({ db: w.db, mailer: async () => {}, baseURL: "http://abacus.test", secret: "test-secret-test-secret-test-secret-00", openSignUp: true });
+    g.__abacusAuth = auth;
+    try {
+      const password = "correct horse battery";
+      const { user } = await auth.api.signUpEmail({ body: { email: "alex@example.com", password, name: "Alex" } });
+      await w.db.update(authUser).set({ emailVerified: true }).where(eq(authUser.id, user.id));
+      await w.db.update(member).set({ authUserId: user.id }).where(eq(member.id, w.alex.id));
+      await auth.api.signUpEmail({ body: { email: "jo@example.com", password, name: "Jo" } });
+
+      const ok = await check(signIn.POST, "post", "/sign-in", { auth: false, body: { email: "alex@example.com", password, device: "phone" } });
+      expect(ok.status).toBe(201);
+      const wrong = { email: "alex@example.com", password: "not it at all", device: "phone" };
+      expect((await check(signIn.POST, "post", "/sign-in", { auth: false, body: wrong })).status).toBe(401);
+      const unconfirmed = { email: "jo@example.com", password, device: "phone" };
+      expect((await check(signIn.POST, "post", "/sign-in", { auth: false, body: unconfirmed })).status).toBe(403);
+      expect((await check(signIn.POST, "post", "/sign-in", { auth: false, body: { email: "", password, device: "phone" } })).status).toBe(400);
+      // Four tries so far count toward the five a minute.
+      const statuses: number[] = [];
+      for (let i = 0; i < 2; i++) statuses.push((await check(signIn.POST, "post", "/sign-in", { auth: false, body: wrong })).status);
+      expect(statuses).toEqual([401, 429]);
+    } finally {
+      delete g.__abacusAuth;
+    }
   });
 });
